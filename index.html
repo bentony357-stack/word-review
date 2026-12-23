@@ -146,7 +146,14 @@ textarea{width:100%;height:80px;border:1px solid var(--line);border-radius:10px;
       <div class="todo"><span class="dot" style="background:#58cc02"></span><span class="k">今日已完成</span><span class="v" id="hDone">0</span></div>
       <div class="todo" id="hBacklogRow" style="display:none"><span class="dot" style="background:#ff8a00"></span><span class="k">积压（顺延明天）</span><span class="v" id="hBacklog">0</span></div>
     </div>
-    <button class="btn green" onclick="startCard()">开始今日学习</button>
+    <button class="btn green" id="hMainBtn" onclick="startCard()">开始今日学习</button>
+    <div id="hExtraBar" style="display:none;margin-top:10px">
+      <div class="row">
+        <button class="btn ghost sm" onclick="addMoreNew(20)">➕ 加学 20 新词</button>
+        <button class="btn ghost sm" onclick="addMoreNew(50)">➕ 加学 50 新词</button>
+      </div>
+      <div class="sub" id="hExtraNote" style="text-align:center;margin-top:6px"></div>
+    </div>
     <div class="gap"></div>
     <div class="modes">
       <div class="mode" onclick="startQuiz('en2cn')"><div class="i">🎯</div><b>看英选中</b><span>4 选 1</span></div>
@@ -277,6 +284,7 @@ function load(){
   if(!s) s={v:1,start:today(),rec:{},log:{}};
   s.rec=s.rec||{}; s.log=s.log||{}; s.start=s.start||today();
   s.cfg=Object.assign({newPerDay:50,cap:120,auto:false,showEn:true}, s.cfg||{});
+  s.extra = (s.extra && s.extra.d === today()) ? s.extra : { d: today(), n: 0 };
   return s;
 }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('存储失败：'+e.message); } schedulePush(); }
@@ -329,16 +337,34 @@ function dueAll(){
   const mast=WORDS.filter(o=>{const r=S.rec[o.w];return r&&r.s===3&&r.d<=t;});
   return arr.concat(mast);
 }
+function todayExtra(){ return (S.extra && S.extra.d === today()) ? (S.extra.n || 0) : 0; }
 function plan(){
   const cap=S.cfg.cap, all=dueAll();
   const due=all.slice(0,cap), backlog=all.length-due.length;
   const room=Math.max(0,cap-due.length);
   // 今日已经学过的新词计入当日额度，避免刷新后又多出新词
   const t=today();
+  const extra=todayExtra();
   const newToday=Object.keys(S.rec).filter(k=>S.rec[k].f===t).length;
-  const quota=Math.max(0,S.cfg.newPerDay-newToday);
-  const nw=WORDS.filter(o=>!S.rec[o.w]).slice(0,Math.min(quota,room));
-  return {due,new:nw,backlog};
+  const targetNew=S.cfg.newPerDay+extra;
+  const quota=Math.max(0,targetNew-newToday);
+  // 主动加学（extra>0）允许突破每日总词数上限，保证点加学后一定给出新词
+  const allowNew = extra > 0 ? quota : Math.min(quota, room);
+  const unseenAll = WORDS.filter(o => !S.rec[o.w]);
+  const nw = unseenAll.slice(0, allowNew);
+  return {due,new:nw,backlog,totalUnseen:unseenAll.length,newToday};
+}
+function addMoreNew(count){
+  const unseenAll = WORDS.filter(o => !S.rec[o.w]);
+  if (unseenAll.length === 0) { toast('全部 1251 个新词都已经学完啦 🎉'); return; }
+  const P = plan();
+  const avail = Math.max(0, unseenAll.length - P.new.length);
+  if (avail === 0) {
+    queue = shuffle(P.new.map(o => ({ o, t: 'new' }))); qi = 0; go('card'); return;
+  }
+  const add = Math.min(count, avail);
+  const t = today(); S.extra = { d: t, n: todayExtra() + add }; save();
+  queue = shuffle(plan().new.map(o => ({ o, t: 'new' }))); qi = 0; go('card');
 }
 function leechList(){return WORDS.filter(o=>{const r=S.rec[o.w];return r&&(r.fail||0)>=3&&r.s<3;});}
 function doneToday(){return S.log[today()]||0;}
@@ -351,7 +377,13 @@ function go(p){
   document.querySelectorAll('#nav div').forEach(e=>e.classList.toggle('on',e.dataset.p===p));
   if(p==='home') renderHome();
   if(p==='stat') renderStat();
-  if(p==='card'){ if(!queue.length||qi>=queue.length){ startCard(true); return; } renderCard(); }
+  if(p==='card'){
+    if(!queue.length||qi>=queue.length){
+      queue=buildQueue('normal'); qi=0;
+      if(!queue.length){ renderCard(); return; }
+    }
+    renderCard();
+  }
   if(p==='quiz'){ if(!qz.length||qzi>=qz.length){ startQuiz('en2cn',true); return; } renderQuiz(); }
   if(p==='spell'){ if(!sq.length||si>=sq.length){ startSpell(false,true); return; } renderSpell(); }
 }
@@ -366,6 +398,20 @@ function renderHome(){
   $('hSub').textContent=(total?'个词等你过一遍':'今天的活干完了 🎉')+' · 第 '+dayNo+' 天 · 已接触 '+seen+'/'+WORDS.length;
   const goal=Math.max(1,dn+total); $('hRing').setAttribute('stroke-dasharray',Math.min(100,Math.round(dn/goal*100))+' 100');
   const lc=leechList().length; $('hLeechN').textContent=lc?lc+' 个反复忘的词':'暂无';
+  const mb=$('hMainBtn');
+  if(total>0){
+    mb.textContent='开始今日学习（'+total+' 词）'; mb.onclick=startCard;
+  } else if(P.totalUnseen>0){
+    const batch=Math.min(S.cfg.newPerDay||50, P.totalUnseen);
+    mb.textContent='继续学下一批新词（+'+batch+' 词）'; mb.onclick=()=>addMoreNew(S.cfg.newPerDay||50);
+  } else {
+    mb.textContent='全部新词已学完，去测验巩固'; mb.onclick=()=>startQuiz('en2cn');
+  }
+  const eb=$('hExtraBar');
+  if(P.totalUnseen>P.new.length){
+    eb.style.display='block';
+    $('hExtraNote').textContent='今日已学新词 '+P.newToday+' 个 · 词库还剩 '+P.totalUnseen+' 个未学（加学仅限今日）';
+  } else eb.style.display='none';
 }
 
 /* ---------- 识记（忘了的词本轮末尾再来一次） ---------- */
@@ -388,7 +434,19 @@ function startLeech(){
 }
 function renderCard(){
   if(qi>=queue.length){
-    $('flip').style.display='none'; $('cDone').style.display='block'; $('cDone').innerHTML='<div class="big">🎉</div>这一组完成<br><button class="btn green" style="margin-top:16px" onclick="go(\'home\')">回今日</button>';
+    const P=plan(); const avail=Math.max(0,P.totalUnseen-P.new.length); const batch=Math.min(S.cfg.newPerDay||50,avail);
+    let h='<div class="big">🎉</div>';
+    if(avail>0){
+      h+='这一组完成<div class="sub" style="margin-top:6px">词库还剩 '+P.totalUnseen+' 个未学新词</div>'
+        +'<button class="btn green" style="margin-top:16px" onclick="addMoreNew('+batch+')">再学下一批新词（+'+batch+' 词）</button>'
+        +'<div class="gap"></div><div class="row"><button class="btn ghost sm" onclick="addMoreNew(20)">加学 20 词</button><button class="btn ghost sm" onclick="go(\'home\')">回今日</button></div>';
+    } else if(P.new.length+P.due.length>0){
+      const rem=P.new.length+P.due.length;
+      h+='这一组完成<div class="gap"></div><button class="btn green" onclick="startCard()">继续今日剩余（'+rem+' 词）</button><div class="gap"></div><button class="btn ghost sm" onclick="go(\'home\')">回今日</button>';
+    } else {
+      h+='全部学完啦<div class="gap"></div><button class="btn ghost sm" onclick="go(\'home\')">回今日</button>';
+    }
+    $('flip').style.display='none'; $('cDone').style.display='block'; $('cDone').innerHTML=h;
     $('gradeBox').style.display='none'; $('cBar').style.width='100%'; $('cCount').textContent=''; cur=null; queue=[]; return;
   }
   $('flip').style.display='flex'; $('cDone').style.display='none';
@@ -428,6 +486,8 @@ function startQuiz(mode,silent){
   qzMode=mode;
   const P=plan();
   let pool=P.due.concat(P.new);
+  const t=today();
+  if(pool.length<4) pool=pool.concat(WORDS.filter(o=>S.rec[o.w]&&S.rec[o.w].f===t&&!pool.includes(o)));
   if(pool.length<4) pool=pool.concat(WORDS.filter(o=>S.rec[o.w]&&!pool.includes(o)));
   if(pool.length<4) pool=pool.concat(WORDS.slice(0,30));
   pool=Array.from(new Set(pool));
@@ -482,6 +542,8 @@ let sq=[], si=0, scur=null, answered=false, dictation=false;
 function initSpellQueue(){
   const P=plan();
   let pool=P.due.concat(P.new);
+  const t=today();
+  if(pool.length<5) pool=pool.concat(WORDS.filter(o=>S.rec[o.w]&&S.rec[o.w].f===t&&!pool.includes(o)));
   if(pool.length<5) pool=pool.concat(WORDS.filter(o=>S.rec[o.w]&&!pool.includes(o)));
   if(!pool.length) pool=WORDS.slice(0,20);
   pool=Array.from(new Set(pool));
@@ -548,7 +610,7 @@ function renderStat(){
   let streak=0; const t=today();
   for(let i=0;i<400;i++){ if(S.log[addDays(t,-i)]) streak++; else if(i>0) break; }
   $('stStreak').textContent=streak;
-  $('stStart').textContent='共 '+WORDS.length+' 词 · 起始 '+S.start+' · v2.1 词库已校对';
+  $('stStart').textContent='共 '+WORDS.length+' 词 · 起始 '+S.start+' · v2.2 支持加学新词';
   const T=WORDS.length;
   $('stBarMix').innerHTML='<i style="width:'+master/T*100+'%;background:#58cc02"></i><i style="width:'+rev/T*100+'%;background:#1cb0f6"></i>';
   const g=$('stGrid'); g.innerHTML='';
@@ -614,6 +676,11 @@ function mergeState(a,b){   // 逐词取更新时间较新者；打卡记录取�
     out.rec[k]=!x?y:!y?x:((y.u||0)>(x.u||0)||((y.u||0)===(x.u||0)&&(y.n||0)>(x.n||0)))?y:x; });
   const ds=new Set(Object.keys(a.log||{}).concat(Object.keys(b.log||{})));
   ds.forEach(d=>out.log[d]=Math.max((a.log||{})[d]||0,(b.log||{})[d]||0));
+  const td=today(), ea=a.extra, eb=b.extra;
+  if(ea&&ea.d===td&&eb&&eb.d===td) out.extra={d:td,n:Math.max(ea.n||0,eb.n||0)};
+  else if(ea&&ea.d===td) out.extra={d:td,n:ea.n||0};
+  else if(eb&&eb.d===td) out.extra={d:td,n:eb.n||0};
+  else out.extra={d:td,n:0};
   return out;
 }
 async function syncNow(manual){
@@ -626,7 +693,7 @@ async function syncNow(manual){
     else if(r.status!==404) throw new Error('HTTP '+r.status);
     const cfg=S.cfg; S=remote?mergeState(S,remote):S; S.cfg=cfg;
     try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){}
-    const body={fields:{data:{stringValue:JSON.stringify({v:1,start:S.start,rec:S.rec,log:S.log})}}};
+    const body={fields:{data:{stringValue:JSON.stringify({v:1,start:S.start,rec:S.rec,log:S.log,extra:S.extra})}}};
     const p=await fetch(syUrl()+'&updateMask.fieldPaths=data',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(!p.ok) throw new Error('上传 HTTP '+p.status);
     syStatus('已同步 '+new Date().toTimeString().slice(0,5));
