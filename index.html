@@ -375,7 +375,10 @@ function gradeWord(w, q, opt){
       r.s = r.i>=21 ? 3 : 2;
     }
   }
-  if(!o.retry) r.d = addDays(t, r.i);
+  if(!o.retry){
+    r.d = addDays(t, r.i);
+    if(o.practiced){ r.pCnt = (r.pDay === t ? (r.pCnt||0) : 0) + 1; r.pDay = t; }
+  }
   r.u = Date.now();
   S.rec[w] = r;
   if(!o.retry) S.log[t] = (S.log[t]||0)+1;
@@ -418,6 +421,9 @@ function addMoreNew(count){
   const t = today(); S.extra = { d: t, n: todayExtra() + add }; save();
   queue = shuffle(plan().new.map(o => ({ o, t: 'new' }))); qi = 0; go('card');
 }
+function todayPracticeCnt(r){
+  return (r && r.pDay === today()) ? (r.pCnt || 0) : 0;
+}
 function isWeak(r){
   return !!(r && r.s < 3 && ((r.fail||0)>=1 || (r.fuzzy||0)>=1 || r.q===0 || r.q===1));
 }
@@ -450,15 +456,38 @@ function weakList(){
       return weakScore(rb)-weakScore(ra);
     });
 }
+let lastPoolInfo = null;
+function interleavePool(weakArr, freshArr){
+  const res = [];
+  let i = 0, j = 0;
+  if(weakArr.length) res.push(weakArr[i++]);
+  while(i < weakArr.length || j < freshArr.length){
+    if(j < freshArr.length) res.push(freshArr[j++]);
+    if(j < freshArr.length) res.push(freshArr[j++]);
+    if(i < weakArr.length) res.push(weakArr[i++]);
+  }
+  return res;
+}
 function buildPracticePool(limit, mode){
   const maxN = limit || 30;
   const filterFn = mode==='listen' ? (o=>o.a||window.speechSynthesis) : ()=>true;
   if(mode==='weak'){
-    return weakList().filter(filterFn).slice(0, maxN);
+    const arr = weakList().filter(filterFn)
+      .sort((a,b)=>{
+        const ra=S.rec[a.w], rb=S.rec[b.w];
+        const la=isLeech(ra)?1:0, lb=isLeech(rb)?1:0;
+        if(lb!==la) return lb-la;
+        const pa=todayPracticeCnt(ra), pb=todayPracticeCnt(rb);
+        if(pa!==pb) return pa-pb;
+        return weakScore(rb)-weakScore(ra);
+      })
+      .slice(0, maxN);
+    lastPoolInfo = { weak: arr.length, fresh: 0 };
+    return arr;
   }
   const t = today(), P = plan();
-  const seen = new Set(), out = [];
-  const pushTier = (arr, doShuffle) => {
+  const seen = new Set(), weakOut = [], freshOut = [];
+  const take = (arr, target, cap, doShuffle) => {
     const picked = [];
     for(let i=0;i<arr.length;i++){
       const o = arr[i];
@@ -466,51 +495,79 @@ function buildPracticePool(limit, mode){
       seen.add(o.w); picked.push(o);
     }
     if(doShuffle) shuffle(picked);
-    for(let i=0;i<picked.length && out.length<maxN;i++) out.push(picked[i]);
+    let n = 0;
+    for(let i=0;i<picked.length && (weakOut.length+freshOut.length)<maxN && n<cap;i++){
+      target.push(picked[i]); n++;
+    }
+    // 没被拿走的候选词允许后续兜底回用
+    for(let i=n;i<picked.length;i++) seen.delete(picked[i].w);
+    return n;
   };
-  // 第1优先：错题/薄弱/今日出错或模糊且未掌握（按薄弱分降序，前段必出）
-  const t1 = WORDS.filter(o=>{
+  // 候选 A：错题/薄弱/今日出错或模糊且未掌握（先按今日未练优先轮换，再按今日出错/顽固/薄弱分降序）
+  const tWeak = WORDS.filter(o=>{
     const r = S.rec[o.w];
     return r && r.s<3 && (r.q===0 || r.errDay===t || (r.fail||0)>=1 || (r.fuzzy||0)>=1);
   }).sort((a,b)=>{
     const ra=S.rec[a.w], rb=S.rec[b.w];
+    const pa=todayPracticeCnt(ra), pb=todayPracticeCnt(rb);
+    if(pa!==pb) return pa-pb;
+    const ea=ra.errDay===t?1:0, eb=rb.errDay===t?1:0;
+    if(eb!==ea) return eb-ea;
     const la=isLeech(ra)?1:0, lb=isLeech(rb)?1:0;
     if(lb!==la) return lb-la;
     return weakScore(rb)-weakScore(ra);
   });
-  pushTier(t1, false);
-  // 第2优先：今日到期复习（未掌握）与今日刚学尚未稳固词
-  const t2Due = P.due.filter(o=>{const r=S.rec[o.w]; return r && r.s<3;});
-  const t2Today = WORDS.filter(o=>{const r=S.rec[o.w]; return r && r.f===t && r.s<3;});
-  const t2 = t2Due.concat(t2Today).sort((a,b)=>{
-    const fa=isFamiliar(S.rec[a.w])?1:0, fb=isFamiliar(S.rec[b.w])?1:0;
-    return fa-fb;
+  // 给错题预留约 40% 名额（12/30），防止历史/前一批错题霸占整组，把加学新词挤没
+  const weakCap = Math.min(Math.ceil(maxN * 0.4), maxN);
+  take(tWeak, weakOut, weakCap, false);
+
+  // 候选 B1：今日已学未掌握（加学新词也在这里）——先挑今日未练过的，且最新学的批次优先！
+  const tToday = WORDS.filter(o=>{const r=S.rec[o.w]; return r && r.f===t && r.s<3;});
+  const tTodayFresh = tToday.filter(o=>todayPracticeCnt(S.rec[o.w])===0).sort((a,b)=>{
+    const ra=S.rec[a.w], rb=S.rec[b.w];
+    const fa=isFamiliar(ra)?1:0, fb=isFamiliar(rb)?1:0;
+    if(fa!==fb) return fa-fb;
+    return (rb.ft||rb.u||0)-(ra.ft||ra.u||0);
   });
-  if(out.length<maxN) pushTier(t2, true);
-  // 第3优先：今日待学新词
-  if(out.length<maxN) pushTier(P.new, true);
-  // 第4优先：兜底低间隔巩固词（i<=7，避开已掌握和高熟练词）
-  if(out.length<maxN){
+  take(tTodayFresh, freshOut, maxN, false);
+
+  // 候选 B2：今日到期复习（未掌握且今日未练过）
+  const tDueFresh = P.due.filter(o=>{const r=S.rec[o.w]; return r && r.s<3 && todayPracticeCnt(r)===0;});
+  if(weakOut.length+freshOut.length<maxN) take(tDueFresh, freshOut, maxN, true);
+
+  // 候选 C：今日待学/加学但还没翻完的新词（优先于重复旧词）
+  if(weakOut.length+freshOut.length<maxN) take(P.new, freshOut, maxN, true);
+
+  // 剩余名额：先补剩余错题（超出 40% 配额的部分），再按今日练习次数升序轮换已练词
+  if(weakOut.length+freshOut.length<maxN) take(tWeak, weakOut, maxN, false);
+  const tRepeat = tToday.concat(P.due.filter(o=>{const r=S.rec[o.w]; return r && r.s<3;})).sort((a,b)=>{
+    const ra=S.rec[a.w], rb=S.rec[b.w];
+    const pa=todayPracticeCnt(ra), pb=todayPracticeCnt(rb);
+    if(pa!==pb) return pa-pb;
+    const fa=isFamiliar(ra)?1:0, fb=isFamiliar(rb)?1:0;
+    if(fa!==fb) return fa-fb;
+    return (rb.ft||rb.u||0)-(ra.ft||ra.u||0);
+  });
+  if(weakOut.length+freshOut.length<maxN) take(tRepeat, freshOut, maxN, false);
+
+  // 兜底：低间隔巩固词（i<=7，避开已掌握和高熟练词）
+  if(weakOut.length+freshOut.length<maxN){
     const t4 = WORDS.filter(o=>{
       const r=S.rec[o.w];
       return r && r.s<3 && (r.i||0)<=7 && !isFamiliar(r);
-    });
-    pushTier(t4, true);
+    }).sort((a,b)=>todayPracticeCnt(S.rec[a.w])-todayPracticeCnt(S.rec[b.w]));
+    take(t4, freshOut, maxN, false);
   }
   // 极端兜底：全库无其他词时才允许补充已掌握/高熟练词或前若干词
-  if(out.length<4){
-    pushTier(WORDS.filter(o=>S.rec[o.w] && S.rec[o.w].s<3), true);
-  }
-  if(out.length<4){
-    pushTier(WORDS.filter(o=>S.rec[o.w]), true);
-  }
-  if(out.length<4){
-    pushTier(WORDS.slice(0, maxN), true);
-  }
-  return out;
+  if(weakOut.length+freshOut.length<4) take(WORDS.filter(o=>S.rec[o.w] && S.rec[o.w].s<3), freshOut, maxN, true);
+  if(weakOut.length+freshOut.length<4) take(WORDS.filter(o=>S.rec[o.w]), freshOut, maxN, true);
+  if(weakOut.length+freshOut.length<4) take(WORDS.slice(0, maxN), freshOut, maxN, true);
+
+  lastPoolInfo = { weak: weakOut.length, fresh: freshOut.length };
+  return interleavePool(weakOut, freshOut);
 }
 function doneToday(){return S.log[today()]||0;}
-function markFirst(w){ const r=S.rec[w]; if(r&&!r.f){ r.f=today(); save(); } }
+function markFirst(w){ const r=S.rec[w]; if(r&&!r.f){ r.f=today(); r.ft=Date.now(); save(); } }
 
 /* ---------- 导航 ---------- */
 function go(p){
@@ -646,6 +703,9 @@ function startQuiz(mode,silent){
   qz=buildPracticePool(30, mode==='listen'?'listen':'quiz');
   qzi=0; qzRight=0; qzDone=false; qzRetried=new Set();
   go('quiz');
+  if(!silent && lastPoolInfo && qz.length){
+    toast('本组 '+qz.length+' 词：错题 '+lastPoolInfo.weak+' · 新/待练 '+lastPoolInfo.fresh);
+  }
 }
 function distract(o,key){
   const out=[], seen=new Set([o[key]]);
@@ -684,16 +744,17 @@ function pick(btn){
   let justRequeued=false;
   if(!ok){
     btn.classList.add('wrong');
-    gradeWord(o.w, 0, isRetry ? {retry:true} : undefined);
+    gradeWord(o.w, 0, isRetry ? {retry:true} : {practiced:true});
     if(!isRetry){
       qzRetried.add(o.w);
       qz.splice(Math.min(qz.length, qzi+2), 0, o);
+      $('qCount').textContent=(qzi+1)+'/'+qz.length;
       justRequeued=true;
     }
   } else {
     qzRight++;
     if(!isRetry){
-      gradeWord(o.w, (r&&r.s>=2)?2:1, {noFuzzy:true, quizOk:true});
+      gradeWord(o.w, (r&&r.s>=2)?2:1, {noFuzzy:true, quizOk:true, practiced:true});
     }
   }
   const fb=$('qFb'); fb.className='fb '+(ok?'ok':'no');
@@ -717,6 +778,9 @@ function initSpellQueue(){
 }
 function startSpell(dict,silent){
   dictation=!!dict; initSpellQueue(); go('spell');
+  if(!silent && lastPoolInfo && sq.length){
+    toast('本组 '+sq.length+' 词：错题 '+lastPoolInfo.weak+' · 新/待练 '+lastPoolInfo.fresh);
+  }
 }
 function norm(s){return (s||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[.,!?;:"“”]/g,'').replace(/\s+/g,' ').trim();}
 function lev(a,b){
@@ -758,15 +822,16 @@ function finishSpell(kind,val){
   if(kind==='ok'){
     v.className='verdict ok'; v.textContent=isRetry?'✓ 这次拼对了（巩固成功）':'✓ 对了';
     a.style.display='none'; note.style.display='none';
-    if(!isRetry) gradeWord(scur.w,2);
+    if(!isRetry) gradeWord(scur.w,2,{practiced:true});
   } else if(kind==='near'){
     v.className='verdict near'; v.textContent='差一点：你写的是 '+val;
     a.style.display='block'; a.textContent='正确：'+scur.w;
-    gradeWord(scur.w,1,isRetry?{retry:true}:undefined);
+    gradeWord(scur.w,1,isRetry?{retry:true}:{practiced:true});
     spMiss++;
     if(!isRetry){
       spRetried.add(scur.w);
       sq.splice(Math.min(sq.length, si+2), 0, scur);
+      $('sCount').textContent=(si+1)+'/'+sq.length;
       justRequeued=true;
     }
     const rec=S.rec[scur.w]||{};
@@ -776,11 +841,12 @@ function finishSpell(kind,val){
   } else {
     v.className='verdict no'; v.textContent=val?('✗ 你写的是：'+val):'✗ 答案是';
     a.style.display='block'; a.textContent=scur.w+(dictation?'　'+scur.c:'');
-    gradeWord(scur.w,0,isRetry?{retry:true}:undefined);
+    gradeWord(scur.w,0,isRetry?{retry:true}:{practiced:true});
     spMiss++;
     if(!isRetry){
       spRetried.add(scur.w);
       sq.splice(Math.min(sq.length, si+2), 0, scur);
+      $('sCount').textContent=(si+1)+'/'+sq.length;
       justRequeued=true;
     }
     const rec=S.rec[scur.w]||{}, fc=rec.fail||0;
@@ -838,7 +904,7 @@ function renderStat(){
   let streak=0; const t=today();
   for(let i=0;i<400;i++){ if(S.log[addDays(t,-i)]) streak++; else if(i>0) break; }
   $('stStreak').textContent=streak;
-  $('stStart').textContent='共 '+WORDS.length+' 词 · 起始 '+S.start+' · v2.3 智能错题加权';
+  $('stStart').textContent='共 '+WORDS.length+' 词 · 起始 '+S.start+' · v2.4 错题加权+新词轮换';
   const T=WORDS.length;
   $('stBarMix').innerHTML='<i style="width:'+master/T*100+'%;background:#58cc02"></i><i style="width:'+rev/T*100+'%;background:#1cb0f6"></i>';
   const g=$('stGrid'); g.innerHTML='';
