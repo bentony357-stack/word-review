@@ -41,15 +41,42 @@ body{background:var(--bg);color:var(--ink);overflow:hidden;
 .hero{background:linear-gradient(135deg,#58cc02,#3fa000);color:#fff;border-radius:18px;padding:20px;margin-bottom:14px;position:relative}
 .hero .n{font-size:44px;font-weight:900;line-height:1}
 .hero .t{font-size:13px;opacity:.92;margin-top:6px}
+.hero .ver{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;background:rgba(255,255,255,.22);font-size:11px;font-weight:700;vertical-align:middle}
 .hero .ring{position:absolute;right:18px;top:18px;width:64px;height:64px}
-.todo{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.todo{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .todo:last-child{border:0}
 .dot{width:10px;height:10px;border-radius:50%;flex:none}
 .todo .k{flex:1;font-size:15px}.todo .v{font-size:17px;font-weight:800}
-.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.mode{background:#fff;border:2px solid var(--line);border-bottom-width:4px;border-radius:16px;padding:14px 10px;text-align:center;cursor:pointer}
-.mode:active{transform:translateY(2px);border-bottom-width:2px}
-.mode .i{font-size:28px}.mode b{display:block;font-size:15px;margin-top:4px}.mode span{font-size:12px;color:var(--sub)}
+.step{background:var(--card);border-radius:16px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-bottom:12px}
+.step-hd{display:flex;align-items:center;gap:10px}
+.step-no{width:26px;height:26px;border-radius:50%;background:var(--pri);color:#fff;font-size:14px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.step-no.s2{background:#6c5ce7}.step-no.s3{background:var(--bad)}
+.step-title{flex:1;font-size:16px;font-weight:800;color:var(--ink)}
+.step-st{font-size:11px;font-weight:700;padding:3px 9px;border-radius:10px;white-space:nowrap}
+.st-pri{background:#e3f5ff;color:var(--priD)}
+.st-ok{background:#e6f9d1;color:var(--goodD)}
+.st-bad{background:#ffe3e3;color:var(--badD)}
+.st-sub{background:#f0f4f8;color:var(--sub)}
+.step-desc{font-size:13px;color:var(--sub);line-height:1.5;margin:8px 0 12px}
+.step-act{display:flex;gap:8px}
+.step-act .btn{flex:1}
+.seg{display:flex;gap:6px;background:#eef2f6;padding:4px;border-radius:12px}
+.seg button{flex:1;border:0;background:transparent;border-radius:9px;padding:9px 4px;font-size:13px;font-weight:700;color:#52606d;cursor:pointer;font-family:inherit;white-space:nowrap}
+.seg button.on{background:var(--pri);color:#fff;box-shadow:0 1px 4px rgba(28,176,246,.35)}
+.pr-sec{font-size:12px;font-weight:800;color:var(--sub);letter-spacing:.5px;margin:2px 0 8px}
+.pr-list{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.pr-list:last-child{margin-bottom:0}
+.pr-item{display:flex;align-items:center;gap:12px;background:#fff;border:2px solid var(--line);border-bottom-width:4px;border-radius:14px;padding:12px 14px;cursor:pointer;text-align:left;width:100%;font-family:inherit}
+.pr-item:active{transform:translateY(2px);border-bottom-width:2px}
+.pr-ic{font-size:24px;width:34px;text-align:center;flex:none}
+.pr-info{flex:1;min-width:0}
+.pr-info b{display:block;font-size:15px;color:var(--ink)}
+.pr-info span{display:block;font-size:12px;color:var(--sub);margin-top:2px}
+.pr-arr{font-size:20px;color:#b0bac5;font-weight:700;flex:none}
+.mode-pill{align-self:center;display:inline-block;margin:8px 0 2px;padding:3px 12px;border-radius:12px;background:#e3f5ff;color:var(--priD);font-size:12px;font-weight:700}
+.resume-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff8eb;border:1px solid #ffe1a8;border-radius:14px;padding:10px 12px;margin-bottom:12px}
+.resume-bar span{font-size:13px;font-weight:700;color:#b87400;min-width:0;flex:1}
+.resume-bar button{border:0;background:var(--mid);color:#fff;font-size:13px;font-weight:800;padding:7px 12px;border-radius:10px;cursor:pointer;font-family:inherit;white-space:nowrap}
 
 .bar{height:10px;background:#e4e7eb;border-radius:6px;overflow:hidden;margin:6px 0 4px}
 .bar i{display:block;height:100%;background:var(--good);border-radius:6px;transition:width .25s}
@@ -155,7 +182,7 @@ textarea{width:100%;height:80px;border:1px solid var(--line);border-radius:10px;
       <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="3.5"/>
         <circle id="hRing" cx="18" cy="18" r="15.9" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="0 100" transform="rotate(-90 18 18)"/></svg>
       <div class="n" id="hToday">0</div>
-      <div class="t" id="hSub">加载中</div>
+      <div class="t"><span id="hSub">加载中</span><span class="ver">v2.5</span></div>
     </div>
     <div class="card">
       <div class="todo"><span class="dot" style="background:#ff4b4b"></span><span class="k">到期复习</span><span class="v" id="hDue">0</span></div>
@@ -163,25 +190,83 @@ textarea{width:100%;height:80px;border:1px solid var(--line);border-radius:10px;
       <div class="todo"><span class="dot" style="background:#58cc02"></span><span class="k">今日已完成</span><span class="v" id="hDone">0</span></div>
       <div class="todo" id="hBacklogRow" style="display:none"><span class="dot" style="background:#ff8a00"></span><span class="k">积压（顺延明天）</span><span class="v" id="hBacklog">0</span></div>
     </div>
-    <button class="btn green" id="hMainBtn" onclick="startCard()">开始今日学习</button>
-    <div id="hExtraBar" style="display:none;margin-top:10px">
-      <div class="row">
-        <button class="btn ghost sm" onclick="addMoreNew(20)">➕ 加学 20 新词</button>
-        <button class="btn ghost sm" onclick="addMoreNew(50)">➕ 加学 50 新词</button>
+
+    <!-- 第 1 步：翻卡识记 -->
+    <div class="step">
+      <div class="step-hd">
+        <span class="step-no">1</span>
+        <span class="step-title">翻卡识记</span>
+        <span class="step-st st-pri" id="st1Badge">加载中</span>
       </div>
-      <div class="sub" id="hExtraNote" style="text-align:center;margin-top:6px"></div>
+      <div class="step-desc" id="st1Desc">先过一遍今天的新词和到期复习，不熟的点「忘了 / 模糊」。</div>
+      <button class="btn green" id="hMainBtn" onclick="startCard()">开始翻卡识记</button>
+      <div id="hExtraBar" style="display:none;margin-top:10px">
+        <div class="row" id="hExtraRow"></div>
+        <div class="sub" id="hExtraNote" style="text-align:center;margin-top:6px"></div>
+      </div>
     </div>
-    <div class="gap"></div>
-    <div class="modes">
-      <div class="mode" onclick="startQuiz('en2cn')"><div class="i">🎯</div><b>看英选中</b><span>4 选 1</span></div>
-      <div class="mode" onclick="startQuiz('cn2en')"><div class="i">🔁</div><b>看中选英</b><span>4 选 1</span></div>
-      <div class="mode" onclick="startQuiz('listen')"><div class="i">👂</div><b>听音选义</b><span>听发音选中文</span></div>
-      <div class="mode" onclick="startSpell(false)"><div class="i">⌨️</div><b>看中拼写</b><span>打出英文</span></div>
-      <div class="mode" onclick="startSpell(true)"><div class="i">🎧</div><b>听写</b><span>听发音拼写</span></div>
-      <div class="mode" onclick="startLeech()"><div class="i">🔥</div><b>错题/顽固词</b><span id="hLeechN">暂无</span></div>
+
+    <!-- 第 2 步：巩固练习 -->
+    <div class="step">
+      <div class="step-hd">
+        <span class="step-no s2">2</span>
+        <span class="step-title">巩固练习</span>
+        <span class="step-st st-sub" id="st2Badge">随时可练</span>
+      </div>
+      <div class="step-desc" id="st2Desc">按「辨认选择 → 拼写输出」巩固；每次自动穿插错题与今日新词。</div>
+      <div class="step-act">
+        <button class="btn sm" onclick="startPracticeQuiz('en2cn','smart')">智能开练（看英选中）</button>
+        <button class="btn ghost sm" onclick="go('practice')">选题型 / 范围</button>
+      </div>
     </div>
-    <div class="card" style="margin-top:14px"><div class="sub">
-      <b>用法</b>：先「今日学习」翻卡识记，再用测验/拼写巩固。点“忘了/模糊”、测验选错或拼错（含差1字母）会自动收录进错题本，并在练习中优先高频复现、本轮再练1次；累计忘/错≥2次升级为顽固词。快捷键：空格翻卡，1/2/3 评分，Enter 提交/下一个。支持多设备云同步：到「进度」页设置同一口令即可自动同步。</div></div>
+
+    <!-- 第 3 步：消灭错题 -->
+    <div class="step">
+      <div class="step-hd">
+        <span class="step-no s3">3</span>
+        <span class="step-title">消灭错题</span>
+        <span class="step-st st-sub" id="st3Badge">已清零 ✓</span>
+      </div>
+      <div class="step-desc" id="st3Desc">目前没有错题或顽固词，保持得很稳 👍</div>
+      <div class="step-act" id="st3Act" style="display:none">
+        <button class="btn ghost sm" onclick="startLeech()">翻卡练错题</button>
+        <button class="btn sm" style="background:var(--bad);border-color:var(--badD)" onclick="goPracticeWithScope('weak')">去测验/拼写错题</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:2px"><div class="sub">
+      <b>学习顺序</b>：按 <b>1 翻卡 → 2 练习 → 3 清错题</b> 走完一轮即可；答错自动收录并本轮再练 1 次（累计忘/错≥2次升级顽固词）。快捷键：空格翻卡，1/2/3 评分，Enter 提交。云同步在「进度」页。</div></div>
+  </section>
+
+  <!-- 统一练习页 -->
+  <section class="page" id="p-practice">
+    <div class="h1">巩固练习</div>
+    <div class="sub" style="margin-bottom:12px">先选范围，再按「辨认 → 拼写」递进练习；答错自动记入错题并本轮再练 1 次。</div>
+    <div id="prResumeBar" class="resume-bar" style="display:none">
+      <span id="prResumeTxt"></span>
+      <button onclick="resumePractice()">继续</button>
+    </div>
+    <div class="card">
+      <div class="seg" id="prScopeSeg">
+        <button data-scope="smart" class="on" onclick="setPracticeScope('smart')">🔀 智能混合</button>
+        <button data-scope="today" onclick="setPracticeScope('today')">✨ 今日新词</button>
+        <button data-scope="weak" onclick="setPracticeScope('weak')">🔥 只练错题</button>
+      </div>
+      <div class="sub" id="prScopeInfo" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <div class="pr-sec">第一阶段 · 辨认（选择 / 听音）</div>
+      <div class="pr-list">
+        <button class="pr-item" onclick="startPracticeQuiz('en2cn')"><span class="pr-ic">🎯</span><span class="pr-info"><b>看英选中</b><span>4 选 1，快速检验词义反应</span></span><span class="pr-arr">›</span></button>
+        <button class="pr-item" onclick="startPracticeQuiz('cn2en')"><span class="pr-ic">🔁</span><span class="pr-info"><b>看中选英</b><span>4 选 1，练汉译英词形辨认</span></span><span class="pr-arr">›</span></button>
+        <button class="pr-item" onclick="startPracticeQuiz('listen')"><span class="pr-ic">👂</span><span class="pr-info"><b>听音选义</b><span>听发音选中文，练听力反应</span></span><span class="pr-arr">›</span></button>
+      </div>
+      <div class="pr-sec">第二阶段 · 拼写（主动输出）</div>
+      <div class="pr-list">
+        <button class="pr-item" onclick="startPracticeSpell(false)"><span class="pr-ic">⌨️</span><span class="pr-info"><b>看中拼写</b><span>根据中文打出英文（差 1 字母算模糊）</span></span><span class="pr-arr">›</span></button>
+        <button class="pr-item" onclick="startPracticeSpell(true)"><span class="pr-ic">🎧</span><span class="pr-info"><b>听写</b><span>听发音拼出完整英文</span></span><span class="pr-arr">›</span></button>
+      </div>
+    </div>
   </section>
 
   <!-- 识记 -->
@@ -208,13 +293,15 @@ textarea{width:100%;height:80px;border:1px solid var(--line);border-radius:10px;
 
   <!-- 测验 -->
   <section class="page" id="p-quiz">
-    <div class="topline"><button class="x" onclick="go('home')">✕</button><div class="bar"><i id="qBar" style="width:0%"></i></div><span class="count" id="qCount"></span></div>
+    <div class="topline"><button class="x" onclick="go('practice')">✕</button><div class="bar"><i id="qBar" style="width:0%"></i></div><span class="count" id="qCount"></span></div>
+    <div class="mode-pill" id="qModePill"></div>
     <div class="stage" id="quizWrap"></div>
   </section>
 
   <!-- 拼写 / 听写 -->
   <section class="page" id="p-spell">
-    <div class="topline"><button class="x" onclick="go('home')">✕</button><div class="bar"><i id="sBar" style="width:0%"></i></div><span class="count" id="sCount"></span></div>
+    <div class="topline"><button class="x" onclick="go('practice')">✕</button><div class="bar"><i id="sBar" style="width:0%"></i></div><span class="count" id="sCount"></span></div>
+    <div class="mode-pill" id="sModePill"></div>
     <div class="stage">
       <div class="qbox">
         <div class="spellCn" id="sCn">—</div>
@@ -230,6 +317,14 @@ textarea{width:100%;height:80px;border:1px solid var(--line);border-radius:10px;
       <div class="gap"></div>
       <button class="btn ghost sm" id="sSkip" onclick="skipSpell()">不会，看答案</button>
       <button class="btn green" id="sNext" onclick="nextSpell()" style="display:none">下一个</button>
+      <div id="sDoneAct" style="display:none">
+        <button class="btn green" onclick="startSpell(dictation,false,spScope)">再来一组</button>
+        <div class="gap"></div>
+        <div class="row">
+          <button class="btn ghost sm" onclick="go('practice')">回练习</button>
+          <button class="btn ghost sm" onclick="go('home')">回今日</button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -290,9 +385,7 @@ textarea{width:100%;height:80px;border:1px solid var(--line);border-radius:10px;
 
 <div id="nav">
   <div class="on" data-p="home" onclick="go('home')"><span class="ic">🏠</span>今日</div>
-  <div data-p="card" onclick="go('card')"><span class="ic">🃏</span>识记</div>
-  <div data-p="quiz" onclick="go('quiz')"><span class="ic">🎯</span>测验</div>
-  <div data-p="spell" onclick="go('spell')"><span class="ic">⌨️</span>拼写</div>
+  <div data-p="practice" onclick="go('practice')"><span class="ic">🎯</span>练习</div>
   <div data-p="stat" onclick="go('stat')"><span class="ic">📊</span>进度</div>
 </div>
 
@@ -456,7 +549,17 @@ function weakList(){
       return weakScore(rb)-weakScore(ra);
     });
 }
+const SCOPE_NAMES = { smart: '智能混合', today: '今日新词', weak: '只练错题' };
+const QUIZ_NAMES = { en2cn: '看英选中', cn2en: '看中选英', listen: '听音选义' };
+let practiceScope = 'smart', qzScope = 'smart', spScope = 'smart', lastPracticeKind = '';
 let lastPoolInfo = null;
+function todayLearningList(){
+  const t = today();
+  return WORDS.filter(o=>{
+    const r = S.rec[o.w];
+    return r && r.s<3 && (r.f===t || (!r.f && r.pDay===t));
+  });
+}
 function interleavePool(weakArr, freshArr){
   const res = [];
   let i = 0, j = 0;
@@ -468,10 +571,11 @@ function interleavePool(weakArr, freshArr){
   }
   return res;
 }
-function buildPracticePool(limit, mode){
+function buildPracticePool(limit, mode, scope){
   const maxN = limit || 30;
+  const sc = scope || (mode==='weak' ? 'weak' : 'smart');
   const filterFn = mode==='listen' ? (o=>o.a||window.speechSynthesis) : ()=>true;
-  if(mode==='weak'){
+  if(sc==='weak'){
     const arr = weakList().filter(filterFn)
       .sort((a,b)=>{
         const ra=S.rec[a.w], rb=S.rec[b.w];
@@ -482,10 +586,43 @@ function buildPracticePool(limit, mode){
         return weakScore(rb)-weakScore(ra);
       })
       .slice(0, maxN);
-    lastPoolInfo = { weak: arr.length, fresh: 0 };
+    lastPoolInfo = { weak: arr.length, fresh: 0, scope: 'weak' };
     return arr;
   }
   const t = today(), P = plan();
+  if(sc==='today'){
+    const seen = new Set(), out = [];
+    const pushArr = (arr, doShuffle) => {
+      const picked = [];
+      for(let i=0;i<arr.length;i++){
+        const o = arr[i];
+        if(!o || seen.has(o.w) || !filterFn(o)) continue;
+        seen.add(o.w); picked.push(o);
+      }
+      if(doShuffle) shuffle(picked);
+      for(let i=0;i<picked.length && out.length<maxN;i++) out.push(picked[i]);
+    };
+    const tTodayAll = todayLearningList();
+    // 1. 今日未练过的今日新词（含加学），最新学批次最前
+    const tUnp = tTodayAll.filter(o=>todayPracticeCnt(S.rec[o.w])===0)
+      .sort((a,b)=>((S.rec[b.w].ft||S.rec[b.w].u||0)-(S.rec[a.w].ft||S.rec[a.w].u||0)));
+    pushArr(tUnp, false);
+    // 2. 今日待学/加学但还没翻完的新词
+    if(out.length<maxN) pushArr(P.new, true);
+    // 3. 已练过的今日新词按次数轮换
+    if(out.length<maxN){
+      const tRep = tTodayAll.filter(o=>todayPracticeCnt(S.rec[o.w])>0)
+        .sort((a,b)=>{
+          const ra=S.rec[a.w], rb=S.rec[b.w];
+          const pa=todayPracticeCnt(ra), pb=todayPracticeCnt(rb);
+          if(pa!==pb) return pa-pb;
+          return (rb.ft||rb.u||0)-(ra.ft||ra.u||0);
+        });
+      pushArr(tRep, false);
+    }
+    lastPoolInfo = { weak: 0, fresh: out.length, scope: 'today' };
+    return out;
+  }
   const seen = new Set(), weakOut = [], freshOut = [];
   const take = (arr, target, cap, doShuffle) => {
     const picked = [];
@@ -522,7 +659,7 @@ function buildPracticePool(limit, mode){
   take(tWeak, weakOut, weakCap, false);
 
   // 候选 B1：今日已学未掌握（加学新词也在这里）——先挑今日未练过的，且最新学的批次优先！
-  const tToday = WORDS.filter(o=>{const r=S.rec[o.w]; return r && r.f===t && r.s<3;});
+  const tToday = todayLearningList();
   const tTodayFresh = tToday.filter(o=>todayPracticeCnt(S.rec[o.w])===0).sort((a,b)=>{
     const ra=S.rec[a.w], rb=S.rec[b.w];
     const fa=isFamiliar(ra)?1:0, fb=isFamiliar(rb)?1:0;
@@ -563,7 +700,7 @@ function buildPracticePool(limit, mode){
   if(weakOut.length+freshOut.length<4) take(WORDS.filter(o=>S.rec[o.w]), freshOut, maxN, true);
   if(weakOut.length+freshOut.length<4) take(WORDS.slice(0, maxN), freshOut, maxN, true);
 
-  lastPoolInfo = { weak: weakOut.length, fresh: freshOut.length };
+  lastPoolInfo = { weak: weakOut.length, fresh: freshOut.length, scope: 'smart' };
   return interleavePool(weakOut, freshOut);
 }
 function doneToday(){return S.log[today()]||0;}
@@ -573,8 +710,10 @@ function markFirst(w){ const r=S.rec[w]; if(r&&!r.f){ r.f=today(); r.ft=Date.now
 function go(p){
   document.querySelectorAll('.page').forEach(e=>e.classList.remove('on'));
   const el=$('p-'+p); if(el) el.classList.add('on');
-  document.querySelectorAll('#nav div').forEach(e=>e.classList.toggle('on',e.dataset.p===p));
+  const navKey = (p==='card') ? 'home' : (p==='quiz'||p==='spell') ? 'practice' : p;
+  document.querySelectorAll('#nav div').forEach(e=>e.classList.toggle('on',e.dataset.p===navKey));
   if(p==='home') renderHome();
+  if(p==='practice') renderPractice();
   if(p==='stat') renderStat();
   if(p==='card'){
     if(!queue.length||qi>=queue.length){
@@ -583,11 +722,59 @@ function go(p){
     }
     renderCard();
   }
-  if(p==='quiz'){ if(!qz.length||qzi>=qz.length){ startQuiz('en2cn',true); return; } renderQuiz(); }
-  if(p==='spell'){ if(!sq.length||si>=sq.length){ startSpell(false,true); return; } renderSpell(); }
+  if(p==='quiz'){ if(!qz.length||qzi>=qz.length){ startQuiz('en2cn',true,qzScope); return; } renderQuiz(); }
+  if(p==='spell'){ if(!sq.length||si>=sq.length){ startSpell(false,true,spScope); return; } renderSpell(); }
 }
 
-/* ---------- 首页 ---------- */
+/* ---------- 统一练习页 ---------- */
+function setPracticeScope(sc){
+  practiceScope = sc;
+  renderPractice();
+}
+function goPracticeWithScope(sc){
+  practiceScope = sc;
+  go('practice');
+}
+function resumePractice(){
+  if(lastPracticeKind==='quiz' && qz.length && qzi<qz.length){ go('quiz'); return; }
+  if(lastPracticeKind==='spell' && sq.length && si<sq.length){ go('spell'); return; }
+  if(qz.length && qzi<qz.length){ go('quiz'); return; }
+  if(sq.length && si<sq.length){ go('spell'); return; }
+}
+function renderPractice(){
+  document.querySelectorAll('#prScopeSeg button').forEach(b=>b.classList.toggle('on', b.dataset.scope===practiceScope));
+  const P=plan(), todayAll=todayLearningList();
+  const todayUnp=todayAll.filter(o=>todayPracticeCnt(S.rec[o.w])===0).length;
+  const wk=weakList().length, lc=leechList().length;
+  let info='';
+  if(practiceScope==='smart'){
+    info='当前池：错题 '+wk+' · 今日新词 '+todayAll.length+'（其中 '+todayUnp+' 词今天未练过，每次最多带 40% 错题穿插）';
+  } else if(practiceScope==='today'){
+    info='当前池：今日已学 '+todayAll.length+' 词（含加学，其中 '+todayUnp+' 词今天未练过）'+(P.new.length?(' · 另有 '+P.new.length+' 词待翻卡'):'');
+  } else {
+    info='当前池：错题 '+wk+' 词（其中顽固词 '+lc+' 词，优先练顽固词）';
+  }
+  $('prScopeInfo').textContent=info;
+  const rb=$('prResumeBar'), rt=$('prResumeTxt');
+  const qRem=(qz.length && qzi<qz.length), sRem=(sq.length && si<sq.length);
+  if(lastPracticeKind==='quiz' && qRem){
+    rt.textContent='上次未完成：'+(QUIZ_NAMES[qzMode]||'测验')+' · '+(SCOPE_NAMES[qzScope]||'智能混合')+'（'+(qzi+1)+'/'+qz.length+'）';
+    rb.style.display='flex';
+  } else if(lastPracticeKind==='spell' && sRem){
+    rt.textContent='上次未完成：'+(dictation?'听写':'看中拼写')+' · '+(SCOPE_NAMES[spScope]||'智能混合')+'（'+(si+1)+'/'+sq.length+'）';
+    rb.style.display='flex';
+  } else if(qRem){
+    rt.textContent='上次未完成：'+(QUIZ_NAMES[qzMode]||'测验')+' · '+(SCOPE_NAMES[qzScope]||'智能混合')+'（'+(qzi+1)+'/'+qz.length+'）';
+    rb.style.display='flex';
+  } else if(sRem){
+    rt.textContent='上次未完成：'+(dictation?'听写':'看中拼写')+' · '+(SCOPE_NAMES[spScope]||'智能混合')+'（'+(si+1)+'/'+sq.length+'）';
+    rb.style.display='flex';
+  } else {
+    rb.style.display='none';
+  }
+}
+
+/* ---------- 首页（三步学习流） ---------- */
 function renderHome(){
   const P=plan(), d=P.due.length, n=P.new.length, dn=doneToday(), total=d+n;
   $('hToday').textContent=total;
@@ -596,22 +783,64 @@ function renderHome(){
   const seen=Object.keys(S.rec).length, dayNo=dayDiff(S.start,today())+1;
   $('hSub').textContent=(total?'个词等你过一遍':'今天的活干完了 🎉')+' · 第 '+dayNo+' 天 · 已接触 '+seen+'/'+WORDS.length;
   const goal=Math.max(1,dn+total); $('hRing').setAttribute('stroke-dasharray',Math.min(100,Math.round(dn/goal*100))+' 100');
-  const wk=weakList().length, lc=leechList().length;
-  $('hLeechN').textContent=(wk||lc)?('错题 '+wk+' · 顽固 '+lc):'暂无';
-  const mb=$('hMainBtn');
+
+  // 第 1 步：翻卡识记
+  const b1=$('st1Badge'), d1=$('st1Desc'), mb=$('hMainBtn'), eb=$('hExtraBar'), er=$('hExtraRow');
   if(total>0){
-    mb.textContent='开始今日学习（'+total+' 词）'; mb.onclick=startCard;
+    b1.className='step-st st-pri'; b1.textContent='待学 '+total+' 词';
+    d1.textContent='先过一遍到期复习（'+d+' 词）和今日新词（'+n+' 词），不熟的点「忘了 / 模糊」。';
+    mb.textContent='开始翻卡识记（'+total+' 词）'; mb.onclick=startCard;
+    if(P.totalUnseen>P.new.length){
+      eb.style.display='block';
+      er.style.display='flex';
+      er.innerHTML='<button class="btn ghost sm" onclick="addMoreNew(20)">+ 加学 20 新词</button><button class="btn ghost sm" onclick="addMoreNew(50)">+ 加学 50 新词</button>';
+      $('hExtraNote').textContent='今日已学新词 '+P.newToday+' 个 · 词库还剩 '+P.totalUnseen+' 个未学';
+    } else eb.style.display='none';
   } else if(P.totalUnseen>0){
     const batch=Math.min(S.cfg.newPerDay||50, P.totalUnseen);
-    mb.textContent='继续学下一批新词（+'+batch+' 词）'; mb.onclick=()=>addMoreNew(S.cfg.newPerDay||50);
-  } else {
-    mb.textContent='全部新词已学完，去测验巩固'; mb.onclick=()=>startQuiz('en2cn');
-  }
-  const eb=$('hExtraBar');
-  if(P.totalUnseen>P.new.length){
+    b1.className='step-st st-ok'; b1.textContent='今日已达标 ✓';
+    d1.textContent='今天新词和到期复习都过完了！想继续往前冲可再加学一批。';
+    mb.textContent='再加学 '+batch+' 新词'; mb.onclick=()=>addMoreNew(batch);
     eb.style.display='block';
+    if(batch!==20 && P.totalUnseen>=20){
+      er.style.display='flex';
+      er.innerHTML='<button class="btn ghost sm" onclick="addMoreNew(20)">只想少量加学？+20 新词</button>';
+    } else {
+      er.style.display='none'; er.innerHTML='';
+    }
     $('hExtraNote').textContent='今日已学新词 '+P.newToday+' 个 · 词库还剩 '+P.totalUnseen+' 个未学（加学仅限今日）';
-  } else eb.style.display='none';
+  } else {
+    b1.className='step-st st-ok'; b1.textContent='全部学完 🎉';
+    d1.textContent='1251 个新词已经全部过完啦，去巩固练习保持手感。';
+    mb.textContent='去巩固练习'; mb.onclick=()=>go('practice');
+    eb.style.display='none';
+  }
+
+  // 第 2 步：巩固练习
+  const tAll=todayLearningList(), tDone=tAll.filter(o=>todayPracticeCnt(S.rec[o.w])>=1).length;
+  const b2=$('st2Badge'), d2=$('st2Desc');
+  if(tAll.length>0){
+    const allDone=tDone>=tAll.length;
+    b2.className='step-st '+(allDone?'st-ok':'st-pri');
+    b2.textContent='今日新词已练 '+tDone+'/'+tAll.length;
+    d2.textContent=allDone?'今天的新词都至少练过 1 遍啦，可切到「拼写/听写」加深记忆。':'建议先选「看英选中 / 听音选义」，再用「拼写 / 听写」检验输出。';
+  } else {
+    b2.className='step-st st-sub'; b2.textContent='随时可练';
+    d2.textContent='按「辨认选择 → 拼写输出」巩固；每次自动穿插错题与今日新词。';
+  }
+
+  // 第 3 步：消灭错题
+  const wk=weakList().length, lc=leechList().length;
+  const b3=$('st3Badge'), d3=$('st3Desc'), a3=$('st3Act');
+  if(wk>0){
+    b3.className='step-st st-bad'; b3.textContent='错题 '+wk+' · 顽固 '+lc;
+    d3.textContent=lc?'有 '+lc+' 个顽固词（忘/错≥2次），建议今天睡前清一遍。':'今天忘过、模糊或拼错的词都在这里，集中过一遍最提效。';
+    a3.style.display='flex';
+  } else {
+    b3.className='step-st st-ok'; b3.textContent='已清零 ✓';
+    d3.textContent='目前没有错题或顽固词，保持得很稳 👍';
+    a3.style.display='none';
+  }
 }
 
 /* ---------- 识记（忘了的词本轮末尾再来一次） ---------- */
@@ -634,18 +863,8 @@ function startLeech(){
   go('card');
 }
 function startWeakCard(){ startLeech(); }
-function startWeakQuiz(){
-  const pool=buildPracticePool(30,'weak');
-  if(!pool.length){ toast('暂时没有错题或顽固词 👍'); return; }
-  qzMode='en2cn'; qz=pool; qzi=0; qzRight=0; qzDone=false; qzRetried=new Set();
-  go('quiz');
-}
-function startWeakSpell(){
-  const pool=buildPracticePool(30,'weak');
-  if(!pool.length){ toast('暂时没有错题或顽固词 👍'); return; }
-  dictation=false; sq=pool; si=0; spRetried=new Set(); spMiss=0;
-  go('spell');
-}
+function startWeakQuiz(){ startQuiz('en2cn', false, 'weak'); }
+function startWeakSpell(){ startSpell(false, false, 'weak'); }
 function renderCard(){
   if(qi>=queue.length){
     const P=plan(); const avail=Math.max(0,P.totalUnseen-P.new.length); const batch=Math.min(S.cfg.newPerDay||50,avail);
@@ -698,13 +917,25 @@ function grade(q){
 
 /* ---------- 测验 ---------- */
 let qz=[], qzi=0, qzMode='en2cn', qzDone=false, qzRight=0, qzRetried=new Set();
-function startQuiz(mode,silent){
-  qzMode=mode;
-  qz=buildPracticePool(30, mode==='listen'?'listen':'quiz');
-  qzi=0; qzRight=0; qzDone=false; qzRetried=new Set();
+function startPracticeQuiz(mode, scopeOverride){ startQuiz(mode, false, scopeOverride || practiceScope); }
+function startQuiz(mode,silent,scopeOverride){
+  const sc = scopeOverride || practiceScope || 'smart';
+  const pool = buildPracticePool(30, mode==='listen'?'listen':'quiz', sc);
+  if(!pool.length){
+    if(!silent){
+      if(sc==='weak') toast('暂时没有错题或顽固词 👍');
+      else if(sc==='today') toast('今日还没有新学词，先去翻卡或切回智能混合');
+      else toast('暂无可练单词');
+    }
+    return;
+  }
+  qzMode=mode; qzScope=sc; qz=pool; qzi=0; qzRight=0; qzDone=false; qzRetried=new Set();
+  lastPracticeKind='quiz';
   go('quiz');
   if(!silent && lastPoolInfo && qz.length){
-    toast('本组 '+qz.length+' 词：错题 '+lastPoolInfo.weak+' · 新/待练 '+lastPoolInfo.fresh);
+    if(sc==='smart') toast('本组 '+qz.length+' 词：错题 '+lastPoolInfo.weak+' · 新/待练 '+lastPoolInfo.fresh);
+    else if(sc==='today') toast('本组 '+qz.length+' 词（仅今日新词）');
+    else toast('本组 '+qz.length+' 词（仅错题/顽固词）');
   }
 }
 function distract(o,key){
@@ -721,8 +952,9 @@ function distract(o,key){
 }
 function renderQuiz(){
   const wrap=$('quizWrap');
+  $('qModePill').textContent=(QUIZ_NAMES[qzMode]||qzMode)+' · '+(SCOPE_NAMES[qzScope]||'智能混合');
   if(qzi>=qz.length){
-    wrap.innerHTML='<div class="empty"><div class="big">🏁</div>本组完成：答对 '+qzRight+' / '+qz.length+'<br><button class="btn green" style="margin-top:16px" onclick="startQuiz(qzMode)">再来一组</button><div class="gap"></div><button class="btn ghost" onclick="go(\'home\')">回今日</button></div>';
+    wrap.innerHTML='<div class="empty"><div class="big">🏁</div>本组完成：答对 '+qzRight+' / '+qz.length+'<br><button class="btn green" style="margin-top:16px" onclick="startQuiz(qzMode,false,qzScope)">再来一组</button><div class="gap"></div><div class="row"><button class="btn ghost sm" onclick="go(\'practice\')">回练习</button><button class="btn ghost sm" onclick="go(\'home\')">回今日</button></div></div>';
     $('qBar').style.width='100%'; $('qCount').textContent=''; qz=[]; return;
   }
   const o=qz[qzi]; qzDone=false;
@@ -772,14 +1004,34 @@ function pick(btn){
 
 /* ---------- 拼写 / 听写 ---------- */
 let sq=[], si=0, scur=null, answered=false, dictation=false, spRetried=new Set(), spMiss=0;
-function initSpellQueue(){
-  sq=buildPracticePool(30, dictation?'listen':'spell');
+function startPracticeSpell(dict, scopeOverride){ startSpell(dict, false, scopeOverride || practiceScope); }
+function initSpellQueue(scopeOverride){
+  const sc = scopeOverride || practiceScope || 'smart';
+  spScope=sc;
+  sq=buildPracticePool(30, dictation?'listen':'spell', sc);
   si=0; spRetried=new Set(); spMiss=0;
 }
-function startSpell(dict,silent){
-  dictation=!!dict; initSpellQueue(); go('spell');
+function startSpell(dict,silent,scopeOverride){
+  const sc = scopeOverride || practiceScope || 'smart';
+  const prevDict = dictation;
+  dictation=!!dict;
+  const pool = buildPracticePool(30, dictation?'listen':'spell', sc);
+  if(!pool.length){
+    dictation=prevDict;
+    if(!silent){
+      if(sc==='weak') toast('暂时没有错题或顽固词 👍');
+      else if(sc==='today') toast('今日还没有新学词，先去翻卡或切回智能混合');
+      else toast('暂无可练单词');
+    }
+    return;
+  }
+  spScope=sc; sq=pool; si=0; spRetried=new Set(); spMiss=0;
+  lastPracticeKind='spell';
+  go('spell');
   if(!silent && lastPoolInfo && sq.length){
-    toast('本组 '+sq.length+' 词：错题 '+lastPoolInfo.weak+' · 新/待练 '+lastPoolInfo.fresh);
+    if(sc==='smart') toast('本组 '+sq.length+' 词：错题 '+lastPoolInfo.weak+' · 新/待练 '+lastPoolInfo.fresh);
+    else if(sc==='today') toast('本组 '+sq.length+' 词（仅今日新词）');
+    else toast('本组 '+sq.length+' 词（仅错题/顽固词）');
   }
 }
 function norm(s){return (s||'').toLowerCase().replace(/[’‘]/g,"'").replace(/[.,!?;:"“”]/g,'').replace(/\s+/g,' ').trim();}
@@ -794,17 +1046,20 @@ function meta(w){
 }
 function renderSpell(){
   answered=false;
+  $('sModePill').textContent=(dictation?'听写':'看中拼写')+' · '+(SCOPE_NAMES[spScope]||'智能混合');
   $('sVerdict').textContent=''; $('sVerdict').className='verdict'; $('sAnswer').style.display='none';
   const note=$('sNote'); note.style.display='none'; note.className='note-err'; note.textContent='';
   const inp=$('sIn'); inp.value=''; inp.disabled=false; inp.style.display='block';
   $('sSubmit').style.display='block'; $('sSkip').style.display='block'; $('sNext').style.display='none';
+  $('sDoneAct').style.display='none';
   if(si>=sq.length){
     $('sCount').textContent=''; $('sBar').style.width='100%';
     $('sCn').textContent='这一组拼完了 🎉';
     $('sMeta').textContent=spMiss?('本组 '+spMiss+' 个错/模糊词已收录进错题本'):'';
     $('sSpeak').style.display='none';
     inp.style.display='none'; $('sSubmit').style.display='none'; $('sSkip').style.display='none';
-    $('sNext').style.display='block'; $('sNext').textContent='回今日'; $('sNext').onclick=()=>go('home'); return;
+    $('sNext').style.display='none'; $('sDoneAct').style.display='block';
+    sq=[]; return;
   }
   scur=sq[si]; $('sNext').onclick=nextSpell; $('sNext').textContent='下一个';
   $('sCount').textContent=(si+1)+'/'+sq.length; $('sBar').style.width=(si/sq.length*100)+'%';
@@ -904,7 +1159,7 @@ function renderStat(){
   let streak=0; const t=today();
   for(let i=0;i<400;i++){ if(S.log[addDays(t,-i)]) streak++; else if(i>0) break; }
   $('stStreak').textContent=streak;
-  $('stStart').textContent='共 '+WORDS.length+' 词 · 起始 '+S.start+' · v2.4 错题加权+新词轮换';
+  $('stStart').textContent='共 '+WORDS.length+' 词 · 起始 '+S.start+' · v2.5 三步学习流';
   const T=WORDS.length;
   $('stBarMix').innerHTML='<i style="width:'+master/T*100+'%;background:#58cc02"></i><i style="width:'+rev/T*100+'%;background:#1cb0f6"></i>';
   const g=$('stGrid'); g.innerHTML='';
@@ -992,6 +1247,7 @@ async function syncNow(manual){
     if(!p.ok) throw new Error('上传 HTTP '+p.status);
     syStatus('已同步 '+new Date().toTimeString().slice(0,5));
     if($('p-home').classList.contains('on')) renderHome();
+    if($('p-practice').classList.contains('on')) renderPractice();
     if($('p-stat').classList.contains('on')) renderStat();
     if(manual) toast('同步完成');
   }catch(e){ syStatus('同步失败'); if(manual) toast('同步失败：'+e.message); }
