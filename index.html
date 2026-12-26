@@ -40,7 +40,7 @@ body{background:var(--bg);color:var(--ink);overflow:hidden;
 
 .hero{background:linear-gradient(135deg,#58cc02,#3fa000);color:#fff;border-radius:18px;padding:20px;margin-bottom:14px;position:relative}
 .hero .n{font-size:44px;font-weight:900;line-height:1}
-.hero .t{font-size:13px;opacity:.92;margin-top:6px}
+.hero .t{font-size:13px;opacity:.92;margin-top:6px;line-height:1.45;padding-right:72px}
 .hero .ver{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;background:rgba(255,255,255,.22);font-size:11px;font-weight:700;vertical-align:middle}
 .hero .ring{position:absolute;right:18px;top:18px;width:64px;height:64px}
 .todo{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -104,9 +104,9 @@ body{background:var(--bg);color:var(--ink);overflow:hidden;
 .tag.new{background:#e3f5ff;color:var(--priD)}.tag.re{background:#fff1d6;color:#b87400}.tag.weak{background:#fff1d6;color:#b87400}.tag.leech{background:#ffe3e3;color:var(--badD)}
 .note-err{margin-top:8px;padding:8px 11px;border-radius:10px;background:#fff5f5;border:1px solid #ffd6d6;color:var(--badD);font-size:13px;font-weight:600;line-height:1.45;text-align:center}
 .note-err.near{background:#fff8eb;border-color:#ffe1a8;color:#b87400}
-.wk-hd{display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none}
-.wk-hd b{font-size:15px}
-.wk-hd span{font-size:13px;color:var(--pri);font-weight:700}
+.wk-hd{display:flex;justify-content:space-between;align-items:center;gap:6px;cursor:pointer;user-select:none}
+.wk-hd b{font-size:15px;min-width:0}
+.wk-hd span{font-size:13px;color:var(--pri);font-weight:700;flex:none;white-space:nowrap}
 .wk-list{max-height:320px;overflow-y:auto;margin-top:10px;border-top:1px solid var(--line)}
 .wk-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 2px;border-bottom:1px solid var(--line)}
 .wk-item:last-child{border:0}
@@ -191,6 +191,13 @@ body{background:var(--bg);color:var(--ink);overflow:hidden;
 textarea{width:100%;height:80px;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px;font-family:monospace}
 #toast{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1f2933;color:#fff;padding:9px 16px;border-radius:20px;font-size:14px;z-index:99;opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw;text-align:center;line-height:1.4}
 #toast.on{opacity:.95}
+@media (max-width:390px){
+  .hero .ring{width:54px;height:54px;right:14px;top:16px}
+  .hero .t{font-size:12px;padding-right:62px}
+  .hero .ver{margin-left:4px;padding:1px 6px;font-size:10px}
+  .wk-hd b{font-size:13px}
+  .wk-hd span{font-size:12px}
+}
 </style>
 </head>
 <body>
@@ -203,7 +210,7 @@ textarea{width:100%;height:80px;border:1px solid var(--line);border-radius:10px;
       <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="3.5"/>
         <circle id="hRing" cx="18" cy="18" r="15.9" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="0 100" transform="rotate(-90 18 18)"/></svg>
       <div class="n" id="hToday">0</div>
-      <div class="t"><span id="hSub">加载中</span><span class="ver">v3.0</span></div>
+      <div class="t"><span id="hSub">加载中</span><span class="ver">v3.1</span></div>
     </div>
     <div class="card">
       <div class="todo"><span class="dot" style="background:#ff4b4b"></span><span class="k">到期复习</span><span class="v" id="hDue">0</span></div>
@@ -441,47 +448,65 @@ function addDays(s,n){const a=s.split('-');const d=new Date(+a[0],+a[1]-1,+a[2])
 function dayDiff(a,b){const x=a.split('-'),y=b.split('-');return Math.round((new Date(+y[0],+y[1]-1,+y[2])-new Date(+x[0],+x[1]-1,+x[2]))/86400000);}
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function isPlainObj(x){return !!x && typeof x==='object' && !Array.isArray(x);}
+function isRealDate(s){return typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s);}
 let toastT; function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),1800);}
 
-/* ---------- 存档 ---------- */
+/* ---------- 词典索引 & 存档 ---------- */
+const WMAP = {}; WORDS.forEach(o=>WMAP[o.w]=o);
 let S = load();
 let lastRenderDay = today();
 function sanitizeRec(rawRec, fallbackStart, t){
   const out = {};
-  if (!rawRec || typeof rawRec !== 'object') return { rec: out, fixed: false };
+  if (!isPlainObj(rawRec)) return { rec: out, fixed: false };
   let fixed = false;
   Object.keys(rawRec).forEach(k => {
     const r = rawRec[k];
-    if (!r || typeof r !== 'object') { fixed = true; return; }
-    // 兼容并清洗字段范围
-    if (typeof r.s !== 'number' || isNaN(r.s)) r.s = 1;
-    if (typeof r.i !== 'number' || isNaN(r.i) || r.i < 0) r.i = 0;
-    if (typeof r.e !== 'number' || isNaN(r.e) || r.e < 1.3) r.e = 2.5;
-    if (r.e > 3) r.e = 3;
-    if (typeof r.n !== 'number' || isNaN(r.n) || r.n < 0) r.n = 0;
-    if (typeof r.fail !== 'number' || isNaN(r.fail) || r.fail < 0) r.fail = 0;
-    if (typeof r.fuzzy !== 'number' || isNaN(r.fuzzy) || r.fuzzy < 0) r.fuzzy = 0;
-    if (typeof r.okS !== 'number' || isNaN(r.okS) || r.okS < 0) r.okS = 0;
-    if (r.wClr) r.wClr = 1; else delete r.wClr;
-    // P1-5: 历史已有记录但缺 f 的旧词回填 f，防止误标为今日新词吃光额度
-    if (!r.f) { r.f = fallbackStart || 'legacy'; fixed = true; }
+    if (!WMAP[k] || !isPlainObj(r)) { fixed = true; return; }
+    const c = Object.assign({}, r);
+    // 兼容并清洗字段范围（含 Infinity / 非整数 / 越界值）
+    const rawS = Number(c.s);
+    const cleanS = isFinite(rawS) ? Math.min(3, Math.max(1, Math.round(rawS))) : 1;
+    if (c.s !== cleanS) { c.s = cleanS; fixed = true; }
+    const rawI = Number(c.i);
+    const cleanI = (isFinite(rawI) && rawI >= 0) ? Math.round(rawI) : 0;
+    if (c.i !== cleanI) { c.i = cleanI; fixed = true; }
+    const rawE = Number(c.e);
+    const cleanE = (isFinite(rawE) && rawE >= 1.3) ? Math.min(3, rawE) : 2.5;
+    if (c.e !== cleanE) { c.e = cleanE; fixed = true; }
+    ['n','fail','fuzzy','okS'].forEach(fld => {
+      const v = Number(c[fld]);
+      const cv = (isFinite(v) && v >= 0) ? Math.round(v) : 0;
+      if (c[fld] !== cv) { c[fld] = cv; fixed = true; }
+    });
+    if (c.wClr) c.wClr = 1; else delete c.wClr;
+    // P1-5: 历史已有记录但缺 f 或 f 非法日期的旧词回填 f，防止误标为今日新词吃光额度
+    if (!isRealDate(c.f) && c.f !== 'legacy') { c.f = isRealDate(fallbackStart) ? fallbackStart : 'legacy'; fixed = true; }
     // P0-1: 自动修复已被旧版当天误刷成 s=3 的今日词
-    if (r.f === t && r.s === 3) {
-      r.s = 2;
-      r.i = Math.min(r.i || 3, 3);
-      r.d = addDays(t, r.i);
-      if (!r.revDay) r.revDay = t;
+    if (c.f === t && c.s === 3) {
+      c.s = 2;
+      c.i = Math.min(c.i || 3, 3);
+      c.d = addDays(t, c.i);
+      if (!c.revDay) c.revDay = t;
       fixed = true;
     }
     // 升级当天防同日连乘：若今日新学且已有间隔但缺 revDay，补上今日
-    if (r.f === t && !r.revDay && (r.i || 0) >= 1) {
-      r.revDay = t;
+    if (c.f === t && !c.revDay && (c.i || 0) >= 1) {
+      c.revDay = t;
       fixed = true;
     }
-    if (r.pm && typeof r.pm === 'object' && r.pm.d) {
-      r.pm = { d: String(r.pm.d), q: Math.max(0, +r.pm.q || 0), s: Math.max(0, +r.pm.s || 0) };
+    if (isPlainObj(c.pm) && isRealDate(c.pm.d)) {
+      const pq = Number(c.pm.q), ps = Number(c.pm.s);
+      c.pm = {
+        d: c.pm.d,
+        q: (isFinite(pq) && pq >= 0) ? Math.round(pq) : 0,
+        s: (isFinite(ps) && ps >= 0) ? Math.round(ps) : 0
+      };
+    } else if ('pm' in c) {
+      delete c.pm;
+      fixed = true;
     }
-    out[k] = r;
+    out[k] = c;
   });
   return { rec: out, fixed };
 }
@@ -503,9 +528,9 @@ function load(){
   const t = today();
   let s=null;
   try{ const raw=localStorage.getItem(KEY); if(raw) s=JSON.parse(raw); }catch(e){}
-  if(!s) s={v:1,start:t,rec:{},log:{}};
-  s.log = (s.log && typeof s.log === 'object') ? s.log : {};
-  s.start = s.start || t;
+  if(!isPlainObj(s)) s={v:1,start:t,rec:{},log:{}};
+  s.log = isPlainObj(s.log) ? s.log : {};
+  s.start = isRealDate(s.start) ? s.start : t;
   s.cfg = sanitizeCfg(s.cfg);
   const res = sanitizeRec(s.rec, s.start, t);
   s.rec = res.rec;
@@ -516,7 +541,6 @@ function load(){
   return s;
 }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){ toast('存储失败：'+e.message); } schedulePush(); }
-const WMAP = {}; WORDS.forEach(o=>WMAP[o.w]=o);
 
 /* ---------- 发音（音频失败自动回退到系统朗读） ---------- */
 let audioEl=null;
@@ -912,7 +936,10 @@ function buildPracticePool(limit, mode, scope){
 function doneToday(){return S.log[today()]||0;}
 
 /* ---------- 导航 ---------- */
+let qzSayT=null, spSayT=null;
 function go(p){
+  clearTimeout(qzSayT); qzSayT=null;
+  clearTimeout(spSayT); spSayT=null;
   document.querySelectorAll('.page').forEach(e=>e.classList.remove('on'));
   const el=$('p-'+p); if(el) el.classList.add('on');
   const navKey = (p==='card') ? 'home' : (p==='quiz'||p==='spell') ? 'practice' : p;
@@ -1209,20 +1236,57 @@ function startQuiz(mode, silent, scopeOverride, fromPage){
     else toast('本组 '+qz.length+' 词（仅错题/顽固词）');
   }
 }
+function cnTokens(c){
+  return String(c||'').split(/[、，,/；;（）()\s]+/).map(x=>x.trim()).filter(Boolean);
+}
+function cnOverlap(c1, c2){
+  if(!c1 || !c2) return false;
+  if(c1===c2) return true;
+  const a=cnTokens(c1), b=cnTokens(c2);
+  if(!a.length || !b.length) return false;
+  const sb=new Set(b);
+  for(let i=0;i<a.length;i++){
+    const ta=a[i];
+    if(sb.has(ta)) return true;
+    if(ta.length>=2){
+      for(let j=0;j<b.length;j++){
+        const tb=b[j];
+        if(tb.length>=2 && (ta.includes(tb) || tb.includes(ta))) return true;
+      }
+    }
+  }
+  return false;
+}
 function distract(o,key){
   const out=[], seen=new Set([o[key]]), seenC=new Set([o.c]);
+  // 第 1 轮：严格排除同词、同义/词元或子串重叠，且中文选项长度差<=8
   let guard=0;
   while(out.length<3 && guard++<500){
     const x=WORDS[Math.floor(Math.random()*WORDS.length)];
-    // P1-7: 过滤同英文与同中文义，避免 goodbye/bye 等同义双解冲突
     if(!x[key] || seen.has(x[key]) || x.w===o.w || x.c===o.c || seenC.has(x.c)) continue;
-    // 中文选项不要和答案过长/过短差距太大
+    if(cnOverlap(x.c, o.c) || out.some(p=>cnOverlap(x.c, p.c))) continue;
     if(key==='c' && Math.abs(x.c.length-o.c.length)>8) continue;
+    seen.add(x[key]); seenC.add(x.c); out.push(x);
+  }
+  // 第 2 轮：放宽中文长度差，仍严排 cnOverlap
+  guard=0;
+  while(out.length<3 && guard++<500){
+    const x=WORDS[Math.floor(Math.random()*WORDS.length)];
+    if(!x[key] || seen.has(x[key]) || x.w===o.w || x.c===o.c || seenC.has(x.c)) continue;
+    if(cnOverlap(x.c, o.c) || out.some(p=>cnOverlap(x.c, p.c))) continue;
+    seen.add(x[key]); seenC.add(x.c); out.push(x);
+  }
+  // 第 3 轮：极端兜底，仅防同词与完全重复项，确保凑满 3 个干扰项
+  guard=0;
+  while(out.length<3 && guard++<500){
+    const x=WORDS[Math.floor(Math.random()*WORDS.length)];
+    if(!x[key] || seen.has(x[key]) || x.w===o.w || x.c===o.c) continue;
     seen.add(x[key]); seenC.add(x.c); out.push(x);
   }
   return out;
 }
 function renderQuiz(){
+  clearTimeout(qzSayT); qzSayT=null;
   const wrap=$('quizWrap');
   $('qModePill').textContent=(QUIZ_NAMES[qzMode]||qzMode)+' · '+(SCOPE_NAMES[qzScope]||'智能混合');
   if(qzi>=qz.length){
@@ -1244,7 +1308,7 @@ function renderQuiz(){
   else if(qzMode==='cn2en') q='<div class="spellCn">'+esc(o.c)+'</div><div class="hint">选出对应的英文</div>';
   else q='<button class="speak" style="width:78px;height:78px;font-size:34px" onclick="say(qz[qzi])">🔊</button><div class="hint">听发音，选出中文意思</div>';
   wrap.innerHTML='<div class="qbox">'+q+'</div><div class="opts">'+opts.map((x)=>'<button class="opt" data-w="'+esc(x.w)+'" onclick="pick(this)">'+esc(x[key])+'</button>').join('')+'</div><div class="fb" id="qFb"></div><div class="gap"></div><button class="btn green" id="qNext" style="display:none" onclick="qzi++;renderQuiz()">继续</button>';
-  if(qzMode!=='cn2en') setTimeout(()=>{ if(qzMode==='listen'||S.cfg.auto) say(o); },150);
+  if(qzMode!=='cn2en') qzSayT = setTimeout(()=>{ qzSayT=null; if($('p-quiz').classList.contains('on') && qz[qzi]===o && !qzDone && (qzMode==='listen'||S.cfg.auto)) say(o); },150);
 }
 function pick(btn){
   if(qzDone) return; qzDone=true;
@@ -1340,6 +1404,7 @@ function dictHint(w){
   return wc>1 ? (wc+' 个词 · 共 '+lc+' 个字母') : ('共 '+lc+' 个字母');
 }
 function renderSpell(){
+  clearTimeout(spSayT); spSayT=null;
   answered=false;
   $('sModePill').textContent=(dictation?'听写':'看中拼写')+' · '+(SCOPE_NAMES[spScope]||'智能混合');
   $('sVerdict').textContent=''; $('sVerdict').className='verdict'; $('sAnswer').style.display='none';
@@ -1363,7 +1428,7 @@ function renderSpell(){
   }
   scur=sq[si]; $('sNext').onclick=nextSpell; $('sNext').textContent='下一个';
   $('sCount').textContent=(si+1)+'/'+sq.length; $('sBar').style.width=(si/sq.length*100)+'%';
-  if(dictation){ $('sCn').textContent='听发音，写出单词'; $('sMeta').textContent=dictHint(scur.w); $('sSpeak').style.display='flex'; setTimeout(()=>say(scur),150); }
+  if(dictation){ const curO=scur; $('sCn').textContent='听发音，写出单词'; $('sMeta').textContent=dictHint(scur.w); $('sSpeak').style.display='flex'; spSayT=setTimeout(()=>{ spSayT=null; if($('p-spell').classList.contains('on') && scur===curO && !answered) say(curO); },150); }
   else { $('sCn').textContent=scur.c||scur.w; $('sMeta').textContent=meta(scur.w); $('sSpeak').style.display='flex'; }
   setTimeout(()=>{try{inp.focus();}catch(e){}},120);
 }
@@ -1540,12 +1605,12 @@ function renderStat(){
   });
   $('stSeen').textContent=seen; $('stMaster').textContent=master; $('stRev').textContent=rev;
   $('stWeak').textContent=weak; $('stLeech').textContent=leech;
-  $('libTitle').textContent='📚 我的词库（已学 '+seen+' · 今日 '+tdNew+' · 错题 '+weak+'）';
+  $('libTitle').textContent='📚 我的词库（'+seen+' · 今日'+tdNew+' · 错'+weak+'）';
   if(libOpen) renderLibList(false);
   let streak=0;
   for(let i=0;i<36500;i++){ if(S.log[addDays(t,-i)]) streak++; else if(i>0) break; }
   $('stStreak').textContent=streak;
-  $('stStart').textContent='共 '+WORDS.length+' 词 · 起始 '+S.start+' · v3.0 词库台账+防假掌握+全流程重构';
+  $('stStart').textContent='共 '+WORDS.length+' 词 · 起始 '+S.start+' · v3.1 词库台账+云同步加固+体验精修';
   const T=WORDS.length;
   $('stBarMix').innerHTML='<i style="width:'+master/T*100+'%;background:#58cc02"></i><i style="width:'+rev/T*100+'%;background:#1cb0f6"></i>';
   const g=$('stGrid'); g.innerHTML='';
@@ -1579,23 +1644,36 @@ function toggleImport(){ const b=$('impBox'); b.style.display=b.style.display===
 function importData(){
   try{
     const s=JSON.parse($('impTxt').value.trim());
-    if(!s||typeof s.rec!=='object') throw new Error('格式不对');
+    if(!isPlainObj(s) || !isPlainObj(s.rec)) throw new Error('格式不对');
     if(!confirm('将覆盖当前进度，确定导入？')) return;
     const t=today();
     const keepCode = S.cfg.syncCode || '';
-    const cleanRec = sanitizeRec(s.rec, s.start||t, t).rec;
+    const startVal = isRealDate(s.start) ? s.start : t;
+    const cleanRec = sanitizeRec(s.rec, startVal, t).rec;
+    if(!Object.keys(cleanRec).length && Object.keys(S.rec).length && !confirm('导入的有效学习记录为空，确定清空当前进度？')) return;
     const cleanCfg = sanitizeCfg(s.cfg);
     if(keepCode && !cleanCfg.syncCode) cleanCfg.syncCode = keepCode;
-    const cleanLog = (s.log && typeof s.log==='object') ? s.log : {};
+    const cleanLog = {};
+    if(isPlainObj(s.log)){
+      Object.keys(s.log).forEach(d=>{
+        if(!isRealDate(d)) return;
+        const v=Number(s.log[d]);
+        if(isFinite(v) && v>0) cleanLog[d]=Math.round(v);
+      });
+    }
     const cleanExtra = (s.extra && s.extra.d===t) ? {d:t, n:Math.max(0, parseInt(s.extra.n)||0)} : {d:t, n:0};
-    S = { v:1, start: s.start||t, rec: cleanRec, log: cleanLog, cfg: cleanCfg, extra: cleanExtra };
+    S = { v:1, start: startVal, rec: cleanRec, log: cleanLog, cfg: cleanCfg, extra: cleanExtra };
     practiceSize = S.cfg.batchSize || 30;
     try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
     if(syOn()){
       if(confirm('是否同时覆盖云端进度？\n点「确定」立即上传覆盖云端，点「取消」仅保存在本机。')){
+        syLocalOnly = false;
         forcePushSync();
       } else {
-        toast('已导入本机（未覆盖云端）');
+        syLocalOnly = true;
+        clearTimeout(syT); syT = null; syDirty = false;
+        syStatus('仅本机（暂停同步）');
+        toast('已导入本机（已暂停自动同步，点「立即同步」恢复）');
       }
     } else {
       toast('导入成功');
@@ -1628,13 +1706,12 @@ document.addEventListener('keydown',function(e){
   }
 });
 renderHome();
-/* ---------- 云同步（Firebase Firestore REST · v3.0 字段级语义合并 + 离屏冲刷） ---------- */
+/* ---------- 云同步（Firebase Firestore REST · v3.1 字段级语义合并 + 离屏冲刷 + 仅本机保护） ---------- */
 const FB = { projectId:'word-ac74c', apiKey:'AIzaSyAMW6wkk7OyJIk1WMUayih162zrMMuV4LI' };   // ← 填入你的 Firebase 配置
-let syBusy=false, syT=null, syDirty=false;
+let syBusy=false, syT=null, syDirty=false, syLocalOnly=false;
 function syOn(){ return FB.projectId && FB.apiKey && (S.cfg.syncCode||'').length>=12; }
 function syUrl(){ return 'https://firestore.googleapis.com/v1/projects/'+FB.projectId+'/databases/(default)/documents/sync/'+encodeURIComponent(S.cfg.syncCode)+'?key='+FB.apiKey; }
 function syStatus(t){ const e=$('syStat'); if(e) e.textContent=t; }
-function isRealDate(s){ return typeof s==='string' && /^\d{4}-\d{2}-\d{2}$/.test(s); }
 function pickEarlyDate(d1, d2){
   const a=isRealDate(d1), b=isRealDate(d2);
   if(a&&b) return d1<d2?d1:d2;
@@ -1652,9 +1729,11 @@ function pickLateDate(d1, d2){
 function mergeState(a,b){   // 字段级语义合并
   const td=today();
   const out={v:1,start:pickEarlyDate(a.start,b.start)||td,rec:{},log:{},cfg:sanitizeCfg(a.cfg)};
-  const ks=new Set(Object.keys(a.rec||{}).concat(Object.keys(b.rec||{})));
+  const ks=new Set(Object.keys(isPlainObj(a.rec)?a.rec:{}).concat(Object.keys(isPlainObj(b.rec)?b.rec:{})));
   ks.forEach(k=>{
-    const x=(a.rec||{})[k], y=(b.rec||{})[k];
+    const x=isPlainObj((a.rec||{})[k])?a.rec[k]:null;
+    const y=isPlainObj((b.rec||{})[k])?b.rec[k]:null;
+    if(!x && !y) return;
     if(!x){ out.rec[k]=Object.assign({},y); return; }
     if(!y){ out.rec[k]=Object.assign({},x); return; }
     const yNewer = (y.u||0)>(x.u||0) || ((y.u||0)===(x.u||0) && (y.n||0)>(x.n||0));
@@ -1692,8 +1771,15 @@ function mergeState(a,b){   // 字段级语义合并
     if(newer.wClr) m.wClr = 1; else delete m.wClr;
     out.rec[k] = m;
   });
-  const ds=new Set(Object.keys(a.log||{}).concat(Object.keys(b.log||{})));
-  ds.forEach(d=>out.log[d]=Math.max((a.log||{})[d]||0,(b.log||{})[d]||0));
+  const logA=isPlainObj(a.log)?a.log:{}, logB=isPlainObj(b.log)?b.log:{};
+  const ds=new Set(Object.keys(logA).concat(Object.keys(logB)));
+  ds.forEach(d=>{
+    const va=Number(logA[d]), vb=Number(logB[d]);
+    const na=(isFinite(va)&&va>0)?Math.round(va):0;
+    const nb=(isFinite(vb)&&vb>0)?Math.round(vb):0;
+    const mx=Math.max(na,nb);
+    if(mx>0) out.log[d]=mx;
+  });
   const ea=a.extra, eb=b.extra;
   if(ea&&ea.d===td&&eb&&eb.d===td) out.extra={d:td,n:Math.max(ea.n||0,eb.n||0)};
   else if(ea&&ea.d===td) out.extra={d:td,n:ea.n||0};
@@ -1716,7 +1802,7 @@ function buildSyncPayload(){
   return { fields: { data: { stringValue: JSON.stringify({ v:1, start:S.start, rec:S.rec, log:S.log, extra:S.extra, cfg:pubCfg }) } } };
 }
 function flushSyncKeepalive(){
-  if(!syOn() || !syDirty) return;
+  if(!syOn() || !syDirty || syLocalOnly) return;
   clearTimeout(syT); syT=null; syDirty=false;
   try{
     fetch(syUrl()+'&updateMask.fieldPaths=data', {
@@ -1739,6 +1825,8 @@ async function forcePushSync(){
 }
 async function syncNow(manual){
   if(!syOn()){ if(manual) toast('请先配置并保存同步口令'); return; }
+  if(manual) syLocalOnly=false;
+  else if(syLocalOnly) return;
   if(syBusy) return; syBusy=true; syStatus('同步中…');
   try{
     const r=await fetch(syUrl());
@@ -1762,7 +1850,7 @@ async function syncNow(manual){
   syBusy=false;
 }
 function schedulePush(){
-  if(!syOn()) return;
+  if(!syOn() || syLocalOnly) return;
   syDirty=true;
   clearTimeout(syT);
   syT=setTimeout(()=>syncNow(false),4000);
@@ -1780,11 +1868,12 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden){ flushSyncKeepalive(); return; }
   if(lastRenderDay !== today()){
     lastRenderDay = today();
+    if(S.extra && S.extra.d !== lastRenderDay) S.extra = { d: lastRenderDay, n: 0 };
     if($('p-home').classList.contains('on')) renderHome();
     if($('p-practice').classList.contains('on')) renderPractice();
     if($('p-stat').classList.contains('on')) renderStat();
   }
-  if(syOn()) syncNow(false);
+  if(syOn() && !syLocalOnly) syncNow(false);
 });
 window.addEventListener('pagehide', flushSyncKeepalive);
 initSync();
