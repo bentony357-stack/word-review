@@ -244,7 +244,7 @@ textarea{width:100%;height:80px;border:1px solid var(--line);border-radius:10px;
       <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="3.5"/>
         <circle id="hRing" cx="18" cy="18" r="15.9" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="0 100" transform="rotate(-90 18 18)"/></svg>
       <div class="n" id="hToday">0</div>
-      <div class="t"><span id="hSub">加载中</span><span class="ver">v3.4</span></div>
+      <div class="t"><span id="hSub">加载中</span><span class="ver">v3.5</span></div>
     </div>
     <div class="card">
       <div class="todo"><span class="dot" style="background:#ff4b4b"></span><span class="k">到期复习</span><span class="v" id="hDue">0</span></div>
@@ -521,6 +521,11 @@ function sanitizeRec(rawRec, fallbackStart, t){
       if (c[fld] !== cv) { c[fld] = cv; fixed = true; }
     });
     if (c.wClr) c.wClr = 1; else delete c.wClr;
+    // v3.5: 若已达成跨日连对 ≥2 且无更晚错误日，自动补齐 wClr=1，防止历史异常记录卡在错题本
+    if (!c.wClr && c.okS >= 2 && (!isRealDate(c.errDay) || (isRealDate(c.okDay) && c.okDay > c.errDay))) {
+      c.wClr = 1;
+      fixed = true;
+    }
     // P1-5: 历史已有记录但缺 f 或 f 非法日期的旧词回填 f，防止误标为今日新词吃光额度
     if (!isRealDate(c.f) && c.f !== 'legacy') { c.f = isRealDate(fallbackStart) ? fallbackStart : 'legacy'; fixed = true; }
     // P0-1: 自动修复已被旧版当天误刷成 s=3 的今日词
@@ -679,12 +684,15 @@ function gradeWord(w, q, opt){
   const r = S.rec[w] || {s:1,i:0,e:2.5,n:0,fail:0,fuzzy:0,okS:0};
   if(isNew){ r.f = t; r.ft = Date.now(); }
   const alreadyRevToday = (r.revDay === t);
+  const wasWeakBefore = isWeak(r);
+  const prevOkS = r.okS || 0;
   if(!o.retry) r.n = (r.n||0)+1;
   r.e = r.e||2.5;
-  let clearedNow = false, sameDayBlocked = false;
+  let clearedNow = false, sameDayBlocked = false, resetFromOkS = 0;
   if(q===0){
     if(!o.retry) r.fail = (r.fail||0)+1;
     if(!(o.retry && r.s===3)){
+      if(prevOkS > 0) resetFromOkS = prevOkS;
       r.errDay = t;
       r.q = 0;
       r.okS = 0;
@@ -702,6 +710,7 @@ function gradeWord(w, q, opt){
     if(!o.noFuzzy){
       if(!o.retry) r.fuzzy = (r.fuzzy||0)+1;
       if(!(o.retry && r.s===3)){
+        if(prevOkS > 0) resetFromOkS = prevOkS;
         r.errDay = t;
         r.q = 1;
         r.okS = 0;
@@ -793,7 +802,15 @@ function gradeWord(w, q, opt){
   S.rec[w] = r;
   if(!o.retry) S.log[t] = (S.log[t]||0)+1;
   save();
-  return { clearedNow, sameDayBlocked };
+  return {
+    clearedNow,
+    sameDayBlocked,
+    wasWeak: wasWeakBefore,
+    okS: r.okS || 0,
+    errToday: r.errDay === t,
+    okToday: r.okDay === t,
+    resetFromOkS
+  };
 }
 function dueAll(){
   const t=today();
@@ -954,13 +971,12 @@ function buildPracticePool(limit, mode, scope){
       for(let i=0;i<picked.length && out.length<maxN;i++) out.push(picked[i]);
     };
     const tTodayAll = todayLearningList();
-    // 1. 本阶段今日未练过的今日新词（含所有加学批次），最新学批次最前
+    // 1. 本阶段今日未练过的今日已翻新词（含所有加学批次），最新学批次最前
     const tUnp = tTodayAll.filter(o=>todayPracticeCnt(S.rec[o.w],stg)===0)
       .sort((a,b)=>((S.rec[b.w].ft||S.rec[b.w].u||0)-(S.rec[a.w].ft||S.rec[a.w].u||0)));
     pushArr(tUnp, false);
-    // 2. 今日待学/加学但还没翻完的新词
-    if(out.length<maxN) pushArr(P.new, true);
-    // 3. 本阶段已练过的今日新词按次数升序、最新批次降序轮换
+    // v3.5: 今日新词模式严格只练已经翻卡学过的今日新词，绝不混入待翻卡新词 P.new
+    // 2. 本阶段已练过的今日新词按次数升序、最新批次降序轮换
     if(out.length<maxN){
       const tRep = tTodayAll.filter(o=>todayPracticeCnt(S.rec[o.w],stg)>0)
         .sort((a,b)=>{
@@ -1026,8 +1042,7 @@ function buildPracticePool(limit, mode, scope){
   });
   if(weakOut.length+freshOut.length<maxN) take(tDueFresh, freshOut, maxN, true);
 
-  // 候选 C：今日待学/加学但还没翻完的新词
-  if(weakOut.length+freshOut.length<maxN) take(P.new, freshOut, maxN, true);
+  // v3.5: 智能混合绝不混入还没翻卡识记的新词 P.new（也绝不再用词库开头生词兜底）
 
   // 剩余名额兜底顺序：优先回用今日全部非错题新词 -> 到期未掌握词 -> 剩余错题 -> 历史未掌握词（s<3）
   if(weakOut.length+freshOut.length<maxN){
@@ -1052,8 +1067,8 @@ function buildPracticePool(limit, mode, scope){
   }
   if(weakOut.length+freshOut.length<maxN) take(tWeak, weakOut, maxN, false);
 
-  // 历史未掌握词（s<3），绝不先灌 s===3 老熟词
-  if(weakOut.length+freshOut.length<maxN){
+  // 历史未掌握词（s<3）：仅在今日无新词且今日到期词不足时补充，避免突然冒出大量不在今日翻卡里的旧词
+  if(weakOut.length+freshOut.length<maxN && tToday.length===0){
     const t4 = WORDS.filter(o=>{
       const r=S.rec[o.w];
       return r && r.s<3 && (r.i||0)<=7 && !isFamiliar(r);
@@ -1065,12 +1080,9 @@ function buildPracticePool(limit, mode, scope){
       .sort((a,b)=>todayPracticeCnt(S.rec[a.w],stg)-todayPracticeCnt(S.rec[b.w],stg));
     take(tUnm, freshOut, maxN, false);
   }
-  // 极端兜底：仅当今天无新词且全库未掌握词不足 4 个时，才允许补充已掌握词或词库开头词
+  // 极端兜底：仅当今天无新词且全库未掌握词不足 4 个时，才允许补充已掌握词（绝不放未学新词）
   if(weakOut.length+freshOut.length<4 && tToday.length===0){
     take(WORDS.filter(o=>S.rec[o.w]), freshOut, maxN, true);
-  }
-  if(weakOut.length+freshOut.length<4 && tToday.length===0){
-    take(WORDS.slice(0, maxN), freshOut, maxN, true);
   }
 
   lastPoolInfo = { weak: weakOut.length, fresh: freshOut.length, scope: 'smart', stage: stg };
@@ -1238,11 +1250,11 @@ function renderPractice(){
   const skipNote = sSkipped>0 ? ('（拼写/听写已跳过 '+sSkipped+' 个长短语）') : '';
   let info='';
   if(practiceScope==='smart'){
-    info='当前池：错题 '+wk+' · 今日新词 '+todayAll.length+'（未辨认 '+tUnpQ+' · 未拼写 '+tUnpS+'，每次最多带 40% 错题穿插）'+skipNote;
+    info='当前池：错题 '+wk+' · 今日已学 '+todayAll.length+'（未辨认 '+tUnpQ+' · 未拼写 '+tUnpS+'，每次最多带 40% 错题穿插，不含待翻卡新词）'+skipNote;
   } else if(practiceScope==='today'){
-    info='当前池：今日已学 '+todayAll.length+' 词（含加学）'+(P.new.length?(' · 另有 '+P.new.length+' 词待翻卡'):'')+skipNote;
+    info='当前池：今日已学 '+todayAll.length+' 词（含加学，不含待翻卡新词与旧词）'+skipNote;
   } else {
-    info='当前池：错题 '+wk+' 词（其中顽固词 '+lc+' 词，优先练顽固词）'+skipNote;
+    info='当前池：错题 '+wk+' 词（其中顽固词 '+lc+' 词，跨日连对 2 天自动移出）'+skipNote;
   }
   $('prScopeInfo').textContent=info;
   const sp=$('prStageProg');
@@ -1584,7 +1596,7 @@ function startQuiz(mode, silent, scopeOverride, fromPage, forceNew){
     if(!silent){
       if(sc==='weak') toast('暂时没有错题或顽固词 👍');
       else if(sc==='today') toast('今日还没有新学词，先去翻卡或切回智能混合');
-      else toast('暂无可练单词');
+      else toast('还没有翻卡学过的词，先去首页「翻卡识记」学几个词吧');
     }
     return;
   }
@@ -1690,11 +1702,11 @@ function pick(btn){
   if(qzDone) return; qzDone=true;
   const o=qz[qzi], ok=btn.dataset.w===o.w, isRetry=qzRetried.has(o.w);
   document.querySelectorAll('.opt').forEach(b=>{ b.disabled=true; if(b.dataset.w===o.w) b.classList.add('right'); });
-  let justRequeued=false, clearedNow=false, sameDayBlocked=false;
+  let justRequeued=false, clearedNow=false, sameDayBlocked=false, qRes=null;
   let requeueGap = 0;
   if(!ok){
     btn.classList.add('wrong');
-    gradeWord(o.w, 0, isRetry ? {retry:true} : {practiced:'q'});
+    qRes = gradeWord(o.w, 0, isRetry ? {retry:true} : {practiced:'q'});
     if(!isRetry){
       if(!qzMissList.includes(o.w)) qzMissList.push(o.w);
       const remAfter = qz.length - 1 - qzi;
@@ -1710,18 +1722,29 @@ function pick(btn){
     if(!isRetry){
       qzRight++;
       // v3.2: 选择题答对一律按 q=1, noFuzzy+quizOk 记，不把蒙对等价为主动回忆放大 SM-2 间隔
-      const res = gradeWord(o.w, 1, {noFuzzy:true, quizOk:true, practiced:'q'});
-      clearedNow = !!(res && res.clearedNow);
-      sameDayBlocked = !!(res && res.sameDayBlocked);
+      qRes = gradeWord(o.w, 1, {noFuzzy:true, quizOk:true, practiced:'q'});
+      clearedNow = !!(qRes && qRes.clearedNow);
+      sameDayBlocked = !!(qRes && qRes.sameDayBlocked);
+    } else {
+      // v3.5: 重练选对时更新 q=2（不加 okS/n，不放大间隔），让「今日已纠」状态准确
+      const rr = S.rec[o.w];
+      if(rr && rr.q !== 2){ rr.q = 2; rr.u = Date.now(); save(); }
     }
   }
   $('qBar').style.width=((qzi+1)/qz.length*100)+'%';
   const fb=$('qFb'); fb.className='fb '+(ok?'ok':'no');
   if(ok){
-    fb.innerHTML=isRetry?'✓ 这次答对了（巩固成功）':(clearedNow?'✓ 答对了 · 已跨日连对 2 天，移出错题本 🎉':(sameDayBlocked?'✓ 答对了（隔天巩固计入清错）':'✓ 答对了'));
+    if(isRetry) fb.innerHTML='✓ 这次答对了（已标记今日已纠，明天起计入清错）';
+    else if(clearedNow) fb.innerHTML='✓ 答对了 · 已跨日连对 2 天，移出错题本 🎉';
+    else if(qRes && qRes.wasWeak && qRes.okS===1 && !sameDayBlocked) fb.innerHTML='✓ 答对了 · 清错进度 1/2（明天再对 1 次移出错题本）';
+    else if(sameDayBlocked && qRes && qRes.errToday) fb.innerHTML='✓ 答对了（今天有错/模糊记录，今天不算，明天再对记 1/2）';
+    else if(sameDayBlocked && qRes && qRes.okToday) fb.innerHTML='✓ 答对了（今天已计入清错 '+(qRes.okS||1)+'/2，明天再对移出）';
+    else if(sameDayBlocked) fb.innerHTML='✓ 答对了（隔天巩固计入清错）';
+    else fb.innerHTML='✓ 答对了';
   } else {
     const rec=S.rec[o.w]||{}, fc=rec.fail||0;
-    const tip=isRetry?('重练未通过，不重复计入错次（累计错 '+fc+' 次）'):(fc>=2?('已升级为顽固词（累计错 '+fc+' 次）'):('已记入错题本（累计错 '+fc+' 次，≥2 次升级为顽固词）'));
+    const rstTxt=(qRes && qRes.resetFromOkS>0)?(' · 清错进度已从 '+qRes.resetFromOkS+'/2 重置为 0/2'):'';
+    const tip=(isRetry?('重练未通过，不重复计入错次（累计错 '+fc+' 次）'):(fc>=2?('已升级为顽固词（累计错 '+fc+' 次）'):('已记入错题本（累计错 '+fc+' 次，≥2 次升级为顽固词）')))+rstTxt;
     fb.innerHTML='✗ 正确答案：'+esc(o.w)+'　'+esc(o.c)
       +'<div style="font-size:12px;font-weight:600;margin-top:4px">'+tip+(justRequeued?(' · 隔 '+requeueGap+' 题后再练 1 次'):(isRetry?'':' · 留待本组后或错题本巩固'))+'</div>'
       +exHintHtml(o);
@@ -1761,7 +1784,7 @@ function startSpell(dict, silent, scopeOverride, fromPage, forceNew){
     if(!silent){
       if(sc==='weak') toast('暂时没有错题或顽固词 👍');
       else if(sc==='today') toast('今日还没有新学词，先去翻卡或切回智能混合');
-      else toast('暂无可练单词');
+      else toast('还没有翻卡学过的词，先去首页「翻卡识记」学几个词吧');
     }
     return;
   }
@@ -1863,25 +1886,35 @@ function finishSpell(kind, val, extraHint){
   // kind: ok / near / no
   answered=true;
   const isRetry=spRetried.has(scur.w);
-  let justRequeued=false, clearedNow=false, sameDayBlocked=false;
+  let justRequeued=false, clearedNow=false, sameDayBlocked=false, sRes=null;
   $('sIn').style.display='none'; $('sSubmit').style.display='none'; $('sSkip').style.display='none'; $('sNext').style.display='block';
   const v=$('sVerdict'), a=$('sAnswer'), note=$('sNote');
   if(kind==='ok'){
     if(!isRetry){
       spRight++;
-      const res = gradeWord(scur.w, 2, {practiced:'s'});
-      clearedNow = !!(res && res.clearedNow);
-      sameDayBlocked = !!(res && res.sameDayBlocked);
+      sRes = gradeWord(scur.w, 2, {practiced:'s'});
+      clearedNow = !!(sRes && sRes.clearedNow);
+      sameDayBlocked = !!(sRes && sRes.sameDayBlocked);
+    } else {
+      // v3.5: 重练拼对时更新 q=2（不加 okS/n，不放大间隔），让「今日已纠」状态准确
+      const rr = S.rec[scur.w];
+      if(rr && rr.q !== 2){ rr.q = 2; rr.u = Date.now(); save(); }
     }
     v.className='verdict ok';
-    v.textContent=isRetry?'✓ 这次拼对了（巩固成功）':(clearedNow?'✓ 对了 · 已跨日连对 2 天，移出错题本 🎉':(sameDayBlocked?'✓ 对了（隔天巩固计入清错）':'✓ 对了'));
+    if(isRetry) v.textContent='✓ 这次拼对了（已标记今日已纠，明天起计入清错）';
+    else if(clearedNow) v.textContent='✓ 对了 · 已跨日连对 2 天，移出错题本 🎉';
+    else if(sRes && sRes.wasWeak && sRes.okS===1 && !sameDayBlocked) v.textContent='✓ 对了 · 清错进度 1/2（明天再对 1 次移出错题本）';
+    else if(sameDayBlocked && sRes && sRes.errToday) v.textContent='✓ 对了（今天有错/模糊记录，今天不算，明天再对记 1/2）';
+    else if(sameDayBlocked && sRes && sRes.okToday) v.textContent='✓ 对了（今天已计入清错 '+(sRes.okS||1)+'/2，明天再对移出）';
+    else if(sameDayBlocked) v.textContent='✓ 对了（隔天巩固计入清错）';
+    else v.textContent='✓ 对了';
     a.style.display='none';
     if(extraHint){ note.className='note-err near'; note.textContent=extraHint; note.style.display='block'; }
     else note.style.display='none';
   } else if(kind==='near'){
     v.className='verdict near'; v.textContent='差一点：你写的是 '+val;
     a.style.display='block'; a.textContent='正确：'+scur.w;
-    gradeWord(scur.w, 1, isRetry?{retry:true}:{practiced:'s'});
+    sRes = gradeWord(scur.w, 1, isRetry?{retry:true}:{practiced:'s'});
     let spGap = 0;
     if(!isRetry){
       spMiss++;
@@ -1896,15 +1929,17 @@ function finishSpell(kind, val, extraHint){
       }
     }
     const rec=S.rec[scur.w]||{};
+    const rstTxt=(sRes && sRes.resetFromOkS>0)?(' · 清错进度已从 '+sRes.resetFromOkS+'/2 重置为 0/2'):'';
     note.className='note-err near';
     note.textContent=(extraHint?(extraHint+' '):'')
       +(isRetry?'重练仍差一点，不重复计入模糊次数。':('模糊仅计入错题，累计忘/错 ≥2 次升级为顽固词（模糊 '+(rec.fuzzy||0)+' · 错 '+(rec.fail||0)+'）'))
+      +rstTxt
       +(justRequeued?(' · 隔 '+spGap+' 题后再拼 1 次'):(isRetry?'':' · 已留待本组后或错题本巩固'));
     note.style.display='block';
   } else {
     v.className='verdict no'; v.textContent=val?('✗ 你写的是：'+val):'✗ 答案是';
     a.style.display='block'; a.textContent=scur.w+(dictation?'　'+scur.c:'');
-    gradeWord(scur.w, 0, isRetry?{retry:true}:{practiced:'s'});
+    sRes = gradeWord(scur.w, 0, isRetry?{retry:true}:{practiced:'s'});
     let spGap = 0;
     if(!isRetry){
       spMiss++;
@@ -1919,8 +1954,9 @@ function finishSpell(kind, val, extraHint){
       }
     }
     const rec=S.rec[scur.w]||{}, fc=rec.fail||0;
+    const rstTxt=(sRes && sRes.resetFromOkS>0)?(' · 清错进度已从 '+sRes.resetFromOkS+'/2 重置为 0/2'):'';
     note.className='note-err';
-    note.textContent=(isRetry?('重练未通过，不重复计入错次（累计错 '+fc+' 次）'):(fc>=2?('已升级为顽固词（累计错 '+fc+' 次）'):('已记入错题本（累计错 '+fc+' 次，≥2 次升级为顽固词）')))+(justRequeued?(' · 隔 '+spGap+' 题后再拼 1 次'):(isRetry?'':' · 已留待本组后或错题本巩固'));
+    note.textContent=(isRetry?('重练未通过，不重复计入错次（累计错 '+fc+' 次）'):(fc>=2?('已升级为顽固词（累计错 '+fc+' 次）'):('已记入错题本（累计错 '+fc+' 次，≥2 次升级为顽固词）')))+rstTxt+(justRequeued?(' · 隔 '+spGap+' 题后再拼 1 次'):(isRetry?'':' · 已留待本组后或错题本巩固'));
     note.style.display='block';
   }
   const sex=$('sEx');
@@ -2062,7 +2098,7 @@ function renderStat(){
   let streak=0;
   for(let i=0;i<36500;i++){ if(S.log[addDays(t,-i)]) streak++; else if(i>0) break; }
   $('stStreak').textContent=streak;
-  $('stStart').textContent='共 '+WORDS.length+' 词 · 起始 '+S.start+' · v3.4 错题间隔巩固+练习断点续练';
+  $('stStart').textContent='共 '+WORDS.length+' 词 · 起始 '+S.start+' · v3.5 禁混待翻新词+错题清零防回滚+进度透显';
   const T=WORDS.length;
   $('stBarMix').innerHTML='<i style="width:'+master/T*100+'%;background:#58cc02"></i><i style="width:'+rev/T*100+'%;background:#1cb0f6"></i>';
   const g=$('stGrid'); g.innerHTML='';
@@ -2220,21 +2256,30 @@ function mergeState(a,b){   // 字段级语义合并
       m.pm = Object.assign({}, px || py);
     }
     if(m.pm){ m.pDay = m.pm.d; m.pCnt = (m.pm.q||0) + (m.pm.s||0); }
-    // v3.3: 若存在晚于较新 okDay 的 errDay，视为后来真错，清零 okS/okDay/wClr；否则按 newer 保持 okS 与 okDay 一致
-    const nOkDay = isRealDate(newer.okDay) ? newer.okDay : '';
-    const maxOkDay = pickLateDate(x.okDay, y.okDay);
+    // v3.5: 修复多设备合并时旧端/again-记得因 u 更大把已积累的 okS / okDay / wClr 抹成 0 的 Bug
+    const xOk = isRealDate(x.okDay) ? x.okDay : '';
+    const yOk = isRealDate(y.okDay) ? y.okDay : '';
+    const xErr = isRealDate(x.errDay) ? x.errDay : '';
+    const yErr = isRealDate(y.errDay) ? y.errDay : '';
+    const maxOkDay = pickLateDate(xOk, yOk);
     if(ed && (!maxOkDay || ed > maxOkDay) && (newer.s||1) < 3){
       m.okS = 0; delete m.okDay; delete m.wClr;
+    } else if(ed && maxOkDay === ed && (newer.s||1) < 3 && (newer.okS||0) === 0 && !newer.wClr){
+      m.okS = 0; delete m.okDay; delete m.wClr;
     } else {
-      m.okS = Math.max(0, newer.okS||0);
-      if(newer.wClr) m.wClr = 1; else delete m.wClr;
-      if(m.okS > 0){
-        if(nOkDay) m.okDay = nOkDay;
-        else if(maxOkDay && (!ed || maxOkDay > ed)) m.okDay = maxOkDay;
-        else delete m.okDay;
-      } else {
-        delete m.okDay;
-      }
+      const xValid = xOk && (!ed || xOk >= ed);
+      const yValid = yOk && (!ed || yOk >= ed);
+      let bestOkS = 0;
+      if(xValid) bestOkS = Math.max(bestOkS, x.okS||0);
+      if(yValid) bestOkS = Math.max(bestOkS, y.okS||0);
+      if(!xValid && !yValid) bestOkS = Math.max(0, newer.okS||0);
+      m.okS = bestOkS;
+      const xClrOk = !!x.wClr && (!ed || (xOk ? xOk >= ed : (x.s||1)===3));
+      const yClrOk = !!y.wClr && (!ed || (yOk ? yOk >= ed : (y.s||1)===3));
+      if(xClrOk || yClrOk || m.okS >= 2) m.wClr = 1;
+      else delete m.wClr;
+      if(m.okS > 0 && maxOkDay) m.okDay = maxOkDay;
+      else delete m.okDay;
     }
     out.rec[k] = m;
   });
