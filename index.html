@@ -244,7 +244,7 @@ textarea{width:100%;height:80px;border:1px solid var(--line);border-radius:10px;
       <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="3.5"/>
         <circle id="hRing" cx="18" cy="18" r="15.9" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="0 100" transform="rotate(-90 18 18)"/></svg>
       <div class="n" id="hToday">0</div>
-      <div class="t"><span id="hSub">加载中</span><span class="ver">v3.5</span></div>
+      <div class="t"><span id="hSub">加载中</span><span class="ver">v3.6</span></div>
     </div>
     <div class="card">
       <div class="todo"><span class="dot" style="background:#ff4b4b"></span><span class="k">到期复习</span><span class="v" id="hDue">0</span></div>
@@ -923,10 +923,12 @@ function todayLearningList(){
 function interleavePool(weakArr, freshArr){
   const res = [];
   let i = 0, j = 0;
+  // v3.6: 错题/模糊占比超过一半时采用 1:1 交替，否则 1 错 2 新交替，节奏更均匀
+  const oneToOne = weakArr.length > freshArr.length;
   if(weakArr.length) res.push(weakArr[i++]);
   while(i < weakArr.length || j < freshArr.length){
     if(j < freshArr.length) res.push(freshArr[j++]);
-    if(j < freshArr.length) res.push(freshArr[j++]);
+    if(!oneToOne && j < freshArr.length) res.push(freshArr[j++]);
     if(i < weakArr.length) res.push(weakArr[i++]);
   }
   return res;
@@ -971,18 +973,32 @@ function buildPracticePool(limit, mode, scope){
       for(let i=0;i<picked.length && out.length<maxN;i++) out.push(picked[i]);
     };
     const tTodayAll = todayLearningList();
-    // 1. 本阶段今日未练过的今日已翻新词（含所有加学批次），最新学批次最前
+    // v3.6: 今日新词按薄弱度排序：忘了(3) > 模糊(2) > 其他未清错题(1) > 记得(0)
+    const todayPrio = (r) => {
+      if(!r || !isWeak(r)) return 0;
+      if(r.q===0) return 3;
+      if(r.q===1) return 2;
+      return 1;
+    };
+    // 1. 本阶段今日未练过的今日已翻新词（含所有加学批次），忘了/模糊排在记得前面
     const tUnp = tTodayAll.filter(o=>todayPracticeCnt(S.rec[o.w],stg)===0)
-      .sort((a,b)=>((S.rec[b.w].ft||S.rec[b.w].u||0)-(S.rec[a.w].ft||S.rec[a.w].u||0)));
+      .sort((a,b)=>{
+        const ra=S.rec[a.w], rb=S.rec[b.w];
+        const pa=todayPrio(ra), pb=todayPrio(rb);
+        if(pb!==pa) return pb-pa;
+        return (rb.ft||rb.u||0)-(ra.ft||ra.u||0);
+      });
     pushArr(tUnp, false);
     // v3.5: 今日新词模式严格只练已经翻卡学过的今日新词，绝不混入待翻卡新词 P.new
-    // 2. 本阶段已练过的今日新词按次数升序、最新批次降序轮换
+    // 2. 本阶段已练过的今日新词按次数升序、忘了/模糊优先、最新批次降序轮换
     if(out.length<maxN){
       const tRep = tTodayAll.filter(o=>todayPracticeCnt(S.rec[o.w],stg)>0)
         .sort((a,b)=>{
           const ra=S.rec[a.w], rb=S.rec[b.w];
           const pa=todayPracticeCnt(ra,stg), pb=todayPracticeCnt(rb,stg);
           if(pa!==pb) return pa-pb;
+          const wa=todayPrio(ra), wb=todayPrio(rb);
+          if(wb!==wa) return wb-wa;
           return (rb.ft||rb.u||0)-(ra.ft||ra.u||0);
         });
       pushArr(tRep, false);
@@ -1018,11 +1034,11 @@ function buildPracticePool(limit, mode, scope){
     if(lb!==la) return lb-la;
     return weakScore(rb)-weakScore(ra);
   });
-  // 给错题预留约 40% 名额，防止历史/前一批错题霸占整组
-  const weakCap = Math.min(Math.ceil(maxN * 0.4), maxN);
+  // v3.6: 错题/模糊词配额由 40% 提升至 60%，确保今日刚点模糊/忘了的词不会输给记得的词
+  const weakCap = Math.min(Math.ceil(maxN * 0.6), maxN);
   take(tWeak, weakOut, weakCap, false);
 
-  // 候选 B1：今日新词（排除已列入 isWeak 的词，防穿透 40% 配额）——本阶段未练优先、最新批次最前
+  // 候选 B1：今日新词（排除已列入 isWeak 的词）——本阶段未练优先、最新批次最前
   const tToday = todayLearningList();
   const tTodayFresh = tToday.filter(o=>{
     const r = S.rec[o.w];
@@ -1044,7 +1060,9 @@ function buildPracticePool(limit, mode, scope){
 
   // v3.5: 智能混合绝不混入还没翻卡识记的新词 P.new（也绝不再用词库开头生词兜底）
 
-  // 剩余名额兜底顺序：优先回用今日全部非错题新词 -> 到期未掌握词 -> 剩余错题 -> 历史未掌握词（s<3）
+  // v3.6: 修正兜底倒挂！先补齐剩余未上场的错题/模糊词，再回用已经练过的记得词
+  if(weakOut.length+freshOut.length<maxN) take(tWeak, weakOut, maxN, false);
+
   if(weakOut.length+freshOut.length<maxN){
     const tTodayRep = tToday.filter(o=>!isWeak(S.rec[o.w])).sort((a,b)=>{
       const ra=S.rec[a.w], rb=S.rec[b.w];
@@ -1065,7 +1083,6 @@ function buildPracticePool(limit, mode, scope){
     });
     take(tDueRep, freshOut, maxN, false);
   }
-  if(weakOut.length+freshOut.length<maxN) take(tWeak, weakOut, maxN, false);
 
   // 历史未掌握词（s<3）：仅在今日无新词且今日到期词不足时补充，避免突然冒出大量不在今日翻卡里的旧词
   if(weakOut.length+freshOut.length<maxN && tToday.length===0){
@@ -1250,7 +1267,7 @@ function renderPractice(){
   const skipNote = sSkipped>0 ? ('（拼写/听写已跳过 '+sSkipped+' 个长短语）') : '';
   let info='';
   if(practiceScope==='smart'){
-    info='当前池：错题 '+wk+' · 今日已学 '+todayAll.length+'（未辨认 '+tUnpQ+' · 未拼写 '+tUnpS+'，每次最多带 40% 错题穿插，不含待翻卡新词）'+skipNote;
+    info='当前池：错题/模糊 '+wk+' · 今日已学 '+todayAll.length+'（未辨认 '+tUnpQ+' · 未拼写 '+tUnpS+'，错题/模糊优先最多占 60%，不含待翻卡新词）'+skipNote;
   } else if(practiceScope==='today'){
     info='当前池：今日已学 '+todayAll.length+' 词（含加学，不含待翻卡新词与旧词）'+skipNote;
   } else {
@@ -2098,7 +2115,7 @@ function renderStat(){
   let streak=0;
   for(let i=0;i<36500;i++){ if(S.log[addDays(t,-i)]) streak++; else if(i>0) break; }
   $('stStreak').textContent=streak;
-  $('stStart').textContent='共 '+WORDS.length+' 词 · 起始 '+S.start+' · v3.5 禁混待翻新词+错题清零防回滚+进度透显';
+  $('stStart').textContent='共 '+WORDS.length+' 词 · 起始 '+S.start+' · v3.6 模糊错题优先+禁混待翻新词+错题清零防回滚';
   const T=WORDS.length;
   $('stBarMix').innerHTML='<i style="width:'+master/T*100+'%;background:#58cc02"></i><i style="width:'+rev/T*100+'%;background:#1cb0f6"></i>';
   const g=$('stGrid'); g.innerHTML='';
